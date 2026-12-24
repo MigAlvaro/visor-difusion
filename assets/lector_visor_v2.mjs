@@ -171,7 +171,8 @@ export class ForecastReader {
         manifest,
         {
             fetcher = globalThis.fetch,
-            cacheEntries = 8,
+            cacheEntries = 80,
+            cacheMaxBytes = 96 * 1024 * 1024,
             verifyHash = true
         } = {}
     ) {
@@ -194,6 +195,11 @@ export class ForecastReader {
         this.verifyHash = verifyHash;
 
         this.cache = new Map();
+        // Memoria estimada de los Float32Array decodificados.
+        this.cacheMaxBytes = Math.max(8 * 1024 * 1024, cacheMaxBytes);
+        this.cacheSizes = new Map();
+        this.pending = new Set();
+        this.pinned = new Set();
 
 
         // Verificar dimensiones y coordenadas
@@ -242,7 +248,7 @@ export class ForecastReader {
         );
 
         const fetcher =
-            options.fetcher ?? globalThis.fetch.bind(globalThis);;
+            options.fetcher ?? globalThis.fetch.bind(globalThis);
 
         const r = await fetcher(
             url,
@@ -304,102 +310,71 @@ export class ForecastReader {
     // CARGA DE ARCHIVOS Y GESTIÓN DE CACHÉ
     // ==================================================
 
+    // Mantener en memoria las estadísticas de la variable activa.
+    setPreferredVariable(variable) {
+        this.pinned = new Set(
+            Object.values(this.variable(variable).leads).map(e => e.summary.path)
+        );
+        this.trimCache();
+    }
+
+    trimCache() {
+        let bytes = [...this.cacheSizes.values()].reduce((a,b)=>a+b,0);
+        while (this.cache.size > this.cacheEntries || bytes > this.cacheMaxBytes) {
+            const victim = [...this.cache.keys()].find(
+                k => !this.pending.has(k) && !this.pinned.has(k)
+            );
+            if (victim === undefined) break;
+            bytes -= this.cacheSizes.get(victim) || 0;
+            this.cache.delete(victim);
+            this.cacheSizes.delete(victim);
+        }
+    }
+
     async chunk(meta) {
-
         const key = meta.path;
-
-
-        // Recuperar archivo desde la caché
-
         if (this.cache.has(key)) {
-
             const p = this.cache.get(key);
-
             this.cache.delete(key);
             this.cache.set(key, p);
-
             return p;
         }
-
-
-        // Construir URL del archivo
-
-        const url = new URL(
-            meta.path,
-            this.url
-        );
-
-        const folder = new URL(
-            ".",
-            this.url
-        );
-
-
-        // Evitar rutas fuera de la carpeta
-        // correspondiente al manifiesto.
-
+        const url = new URL(meta.path, this.url);
+        const folder = new URL(".", this.url);
         check(
             url.origin === folder.origin &&
             url.pathname.startsWith(folder.pathname),
             "Ruta de chunk no válida"
         );
-
-
-        // Descargar y decodificar archivo
-
         const p = (async () => {
-
             const r = await this.fetcher(url);
-
-            check(
-                r.ok,
-                "Error cargando " + key + ": " +
-                r.status
-            );
-
-            return decodeChunk(
-                await r.arrayBuffer(),
-                meta,
-                {
-                    verifyHash: this.verifyHash
-                }
-            );
+            check(r.ok, "Error cargando " + key + ": " + r.status);
+            return decodeChunk(await r.arrayBuffer(), meta, {
+                verifyHash: this.verifyHash
+            });
         })();
-
-
-        // Guardar en caché
-
         this.cache.set(key, p);
-
-
-        // Limitar el número de archivos
-        // almacenados en memoria.
-
-        while (
-            this.cache.size > this.cacheEntries
-        ) {
-
-            this.cache.delete(
-                this.cache.keys().next().value
-            );
-        }
-
-
+        this.cacheSizes.set(key, meta.fields.reduce(
+            (n,f)=>n+4*f.shape.reduce((a,b)=>a*b,1),0
+        ));
+        this.pending.add(key);
+        this.trimCache();
         try {
-
             return await p;
-
         } catch (e) {
-
             if (this.cache.get(key) === p) {
-
                 this.cache.delete(key);
+                this.cacheSizes.delete(key);
+                this.pending.delete(key);
             }
-
             throw e;
+        } finally {
+            if (this.cache.get(key) === p) {
+                this.pending.delete(key);
+                this.trimCache();
+            }
         }
     }
-
 
     // ==================================================
     // CARGAR MAPAS Y ESTADÍSTICAS
@@ -671,5 +646,8 @@ export class ForecastReader {
     clearCache() {
 
         this.cache.clear();
+        this.cacheSizes.clear();
+        this.pending.clear();
+        this.pinned.clear();
     }
 }
