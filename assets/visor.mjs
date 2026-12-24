@@ -3,11 +3,30 @@ const $=id=>document.getElementById(id), pad=x=>String(x).padStart(2,"0");
 const fields=[["diffusion_median","Mediana (P50)"],["diffusion_mean","Media"],["diffusion_p05","Percentil 05"],["diffusion_p95","Percentil 95"],["member","Miembro individual"],["prob","Probabilidad ≥ umbral"]];
 const scales={
  pr:{unit:"mm",bounds:[0,.1,1,2.5,5,10,20,35,50,75,100,150],colors:["#fffefb","#dbf3f1","#b1e4dc","#77c9cc","#44a8c9","#2779b8","#2455a1","#634d97","#a94681","#da5448","#d48d3c","#a5222c"]},
- tmax:{unit:"°C",bounds:[-5,0,5,10,15,20,25,30,35,40,45],colors:["#301452","#413a91","#416ac5","#338fbf","#29b7c4","#6ed4a3","#c4df65","#f4c446","#ee963b","#df5031","#a41626"]},
+ // Paleta térmica continua CorrDiff: fría (violeta/azul/cian) a cálida
+ // (amarillo/naranja/carmesí/granate). Más anclajes entre 25 y 35 °C.
+ tmax:{unit:"°C",continuous:true,ticks:[-5,0,5,10,15,20,25,30,35,40,45],
+       bounds:[-5,0,5,10,15,20,23,25,27,29,31,33,35,38,40,45],
+       colors:["#231054","#4630A8","#175DD4","#159FDD","#48D8D1","#AFE6B6","#F5F2A3","#FFE168","#FFBD3B","#FF8B26","#F44832","#D91F55","#AB1B6C","#811D58","#631C43","#360D2A"]},
  prob:{unit:"%",bounds:[0,25,50,75,100],colors:["#ffffff","#c8e6f3","#4f9bc5","#116399","#07396b"]}
 };
 const rgb=hex=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
 for(const s of Object.values(scales))s.rgb=s.colors.map(rgb);
+// Tabla precalculada: una entrada cada 0.05 °C, no se interpola por píxel.
+// Conserva los datos originales y la caché de raster de la versión anterior.
+function continuousTable(s,step=0.05){
+    const lo=s.bounds[0],hi=s.bounds.at(-1),count=Math.round((hi-lo)/step);
+    const table=new Array(count+1);
+    let j=0;
+    for(let k=0;k<=count;k++){
+        const v=lo+(hi-lo)*k/count;
+        while(j<s.bounds.length-2 && v>s.bounds[j+1])j++;
+        const f=(v-s.bounds[j])/(s.bounds[j+1]-s.bounds[j]);
+        table[k]=s.rgb[j].map((c,i)=>Math.round(c+(s.rgb[j+1][i]-c)*f));
+    }
+    s.lookup=table;s.lo=lo;s.hi=hi;s.indexScale=count/(hi-lo);
+}
+continuousTable(scales.tmax);
 let reader=null,catalog=[],variable="pr",lead=1,selectedField="diffusion_median",member=1,threshold=10;
 let frame=null,point=null,series=null,requestId=0,seriesId=0,timer=null,loading=false;
 const mapEls=[$("gfs"),$("unet"),$("corr")];
@@ -22,9 +41,42 @@ function enable(state){for(const el of [$("run"),$("day"),$("prev"),$("next"),$(
 function cycleLabel(id){return /^\d{10}$/.test(id)?`${id.slice(6,8)}/${id.slice(4,6)}/${id.slice(0,4)} · ${id.slice(8,10)} UTC`:id;}
 function dateLabel(entry){if(entry.time_bounds_netcdf?.length===2){return entry.time_bounds_netcdf.map(x=>x.slice(0,16).replace("T"," ")).join(" → ")+" (NetCDF)";}return (entry.valid_date_local??entry.valid_time_netcdf??"").slice(0,10)+" · fecha local";}
 function updateFieldOptions(){const hasProb=variable==="pr";if(!hasProb&&selectedField==="prob")selectedField="diffusion_median";$("field").innerHTML="";for(const [v,l] of fields){if(v==="prob"&&!hasProb)continue;const o=new Option(l,v);$("field").add(o);}$("field").value=selectedField;$("memberWrap").hidden=selectedField!=="member";$("thresholdWrap").hidden=selectedField!=="prob";$("memberLabel").textContent=pad(member)+" / 20";$("threshold").innerHTML="";for(const t of reader.manifest.variables.pr?.probability?.thresholds_mm??[])$("threshold").add(new Option(t+" mm",String(t)));$("threshold").value=String(threshold);}
-function legend(){const s=scales[variable];$("legendTitle").textContent=variable==="pr"?"Precipitación acumulada (mm)":"Temperatura máxima (°C)";$("legend").replaceChildren(...s.colors.map(c=>{const i=document.createElement("i");i.style.background=c;return i;}));$("legendTicks").replaceChildren(...s.bounds.map((v,i)=>{const a=document.createElement("span");a.textContent=String(v)+(i===s.bounds.length-1?"+":"");return a;}));$("probLegend").hidden=selectedField!=="prob";}
+function legend(){
+    const s=scales[variable],bar=$("legend"),ticks=$("legendTicks");
+    $("legendTitle").textContent=variable==="pr"?"Precipitación acumulada (mm)":"Temperatura máxima (°C)";
+    if(s.continuous){
+        const lo=s.bounds[0],hi=s.bounds.at(-1);
+        const stops=s.colors.map((c,i)=>c+" "+(100*(s.bounds[i]-lo)/(hi-lo))+"%");
+        bar.replaceChildren();
+        bar.style.background="linear-gradient(90deg,"+stops.join(",")+")";
+        ticks.replaceChildren(...s.ticks.map((v,i)=>{
+            const a=document.createElement("span");
+            a.textContent=i===0?"≤"+v:i===s.ticks.length-1?"≥"+v:String(v);
+            return a;
+        }));
+    }else{
+        bar.style.background="";
+        bar.replaceChildren(...s.colors.map(c=>{
+            const i=document.createElement("i");i.style.background=c;return i;
+        }));
+        ticks.replaceChildren(...s.bounds.map((v,i)=>{
+            const a=document.createElement("span");
+            a.textContent=String(v)+(i===s.bounds.length-1?"+":"");return a;
+        }));
+    }
+    $("probLegend").hidden=selectedField!=="prob";
+}
 const noDataColor=[230,237,243];
-function color(value,s){if(!Number.isFinite(value))return noDataColor;let i=0;while(i+1<s.bounds.length&&value>=s.bounds[i+1])i++;return s.rgb[i];}
+function color(value,s){
+    if(!Number.isFinite(value))return noDataColor;
+    if(s.lookup){
+        const k=Math.max(0,Math.min(s.lookup.length-1,Math.round((value-s.lo)*s.indexScale)));
+        return s.lookup[k];
+    }
+    let i=0;
+    while(i+1<s.bounds.length&&value>=s.bounds[i+1])i++;
+    return s.rgb[i];
+}
 
 
 // ======================================================
