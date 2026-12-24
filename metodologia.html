@@ -1,214 +1,121 @@
-<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pronóstico de precipitación con difusión · SENAMHI</title>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
-<style>
-:root{--navy:#04173a;--b:#0b5fd1;--sky:#4db3ff;--ice:#eaf4ff;--ink:#12233f;--glow:0 0 26px rgba(77,179,255,.6)}
-*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}[hidden]{display:none!important}
-body{font:17px/1.6 'Source Sans 3',system-ui,sans-serif;color:var(--ink);background:#fff}
-h1,h2,h3{font-family:Sora,system-ui,sans-serif;line-height:1.1;letter-spacing:-.02em}canvas{display:block}
-header{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:20px;padding:10px clamp(16px,4vw,44px);background:rgba(4,23,58,.5);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.12)}
-.logos{display:flex;gap:14px;align-items:center;background:#fff;border-radius:14px;padding:6px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-.logos img{height:38px}.logos .fb{font:700 14px Sora;color:var(--navy)}
-.tabs{margin-left:auto;display:flex;gap:4px;padding:4px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22)}
-.tabs a{padding:8px 22px;border-radius:99px;color:#fff;text-decoration:none;font-weight:600;font-size:15px;transition:.25s}
-.tabs a.on{background:linear-gradient(135deg,#bfe3ff,var(--sky));color:var(--navy);box-shadow:var(--glow)}
-.hero{position:relative;height:56svh;min-height:430px;overflow:hidden;background:var(--navy);clip-path:ellipse(130% 100% at 50% 0);display:flex;align-items:center}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%}
-.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,23,58,.92),rgba(4,23,58,.4) 60%,transparent),linear-gradient(0deg,rgba(4,23,58,.6),transparent 40%);pointer-events:none}
-.hc{position:relative;padding:80px clamp(16px,5vw,64px) 40px;max-width:760px;color:#fff;pointer-events:none}
-.hc h1{font-size:clamp(34px,5.6vw,68px);font-weight:800;background:linear-gradient(100deg,#fff 30%,#9fd5ff 50%,#fff 70%);background-size:250%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 6s linear infinite;filter:drop-shadow(0 0 22px rgba(77,179,255,.5))}
-@keyframes sh{to{background-position:-250% 0}}
-.hc p{margin-top:16px;font-size:19px;max-width:54ch;color:#cfe4ff}
-.hint{display:inline-block;margin-top:20px;font-size:14px;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22)}
-.btn{display:inline-block;font:600 15px inherit;font-family:inherit;border:0;cursor:pointer;padding:10px 22px;border-radius:99px;color:var(--navy);background:linear-gradient(135deg,#bfe3ff,var(--sky));box-shadow:0 8px 26px -8px rgba(77,179,255,.9);transition:.2s}
-.btn:hover{transform:translateY(-2px);box-shadow:var(--glow)}.btn.g{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none}
-:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
-.wrap{max-width:1180px;margin:0 auto}section{padding:70px clamp(16px,4vw,48px)}
-h2{font-size:clamp(26px,3.4vw,42px);color:var(--navy);margin-bottom:12px}.lead{max-width:68ch;color:#3a5278;margin-bottom:30px}
-/* Resultados */
-#res{background:radial-gradient(ellipse at 15% 0,#0d3f8f,transparent 55%),radial-gradient(ellipse at 90% 100%,#0a3680,transparent 50%),var(--navy);color:#fff;padding:36px clamp(16px,4vw,48px) 70px;margin-top:-60px;position:relative}
-.badge{display:inline-flex;gap:8px;align-items:center;font-size:14px;margin:50px 0 16px;padding:4px 14px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2)}
-.badge i{width:9px;height:9px;border-radius:50%;background:#5ef0b2;box-shadow:0 0 10px #5ef0b2}
-.app{display:grid;grid-template-columns:270px minmax(0,1fr) 190px;gap:20px;align-items:start}
-.glass{border-radius:22px;padding:20px;background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(12px);box-shadow:0 30px 60px -30px #000,inset 0 1px 0 rgba(255,255,255,.3)}
-.ctl label{display:flex;justify-content:space-between;font-weight:600;font-size:15px;margin-top:16px}.ctl input[type=range],.ctl select{width:100%;margin-top:6px;accent-color:var(--sky)}
-.ctl select{padding:8px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}.ctl option{color:#000}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.seg button{padding:7px 4px;font:600 13px inherit;font-family:inherit;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;cursor:pointer;transition:.2s}
-.seg button.on{background:linear-gradient(135deg,#bfe3ff,var(--sky));color:var(--navy);box-shadow:var(--glow)}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}.chips span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);padding:2px 10px;border-radius:99px;font-size:13px}
-#vseg button:first-child{grid-column:1/-1}.seg button:disabled{opacity:.35;cursor:not-allowed}.mp{position:relative;width:min(100%,66vh);margin:0 auto}.mp canvas{width:100%;aspect-ratio:1;border-radius:16px;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 0 70px -8px rgba(77,179,255,.65);cursor:crosshair}
-#tip{position:absolute;pointer-events:none;background:rgba(4,23,58,.92);border:1px solid rgba(255,255,255,.3);font-size:13px;padding:4px 10px;border-radius:8px;opacity:0;white-space:nowrap}
-.lg{width:min(100%,66vh);margin:14px auto 0;font-size:12px;color:#cfe4ff}.lg i{display:block;height:10px;border-radius:9px}.lg div{display:flex;justify-content:space-between;margin-top:3px}
-.side figure{margin-bottom:14px;padding:8px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2)}.side canvas{width:100%;aspect-ratio:1;border-radius:10px}.side figcaption{font-size:13px;padding:6px 2px 0;color:#cfe4ff}
-#ec{width:100%;height:80px;margin-top:6px}.ecl{font-size:12px;color:#cfe4ff}
-/* Metodología */
-.pipe{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}.nd{flex:1;min-width:150px;padding:16px;border-radius:18px;background:linear-gradient(145deg,#fff,var(--ice));border:1px solid #cfe2f7;box-shadow:0 22px 40px -24px rgba(11,95,209,.6);font-size:14px}.nd b{display:block;font:600 16px Sora;color:var(--navy);margin-bottom:4px}
-.nd.m{background:radial-gradient(circle at 30% 0,#1d6fe0,var(--navy));color:#fff;box-shadow:var(--glow)}.nd.m b{color:#fff}
-.ar{align-self:center;width:34px;height:6px;border-radius:9px;background:linear-gradient(90deg,#cfe2f7,var(--sky),#cfe2f7);background-size:200%;animation:fl 1.4s linear infinite}@keyframes fl{to{background-position:-200% 0}}
-.cmp{display:grid;grid-template-columns:130px 1fr 1fr;border-radius:20px;overflow:hidden;border:1px solid #cfe2f7;box-shadow:0 30px 50px -30px rgba(11,95,209,.5);margin-top:34px}
-.cmp>div{padding:12px 16px;font-size:15px;border-bottom:1px solid #e3effc}.cmp .h{background:var(--navy);color:#fff;font:600 15px Sora}.cmp .h.n{background:linear-gradient(135deg,var(--b),var(--sky));box-shadow:var(--glow)}.cmp .k{font-weight:600;color:var(--navy);background:var(--ice)}
-.chs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.chs span{background:var(--ice);border:1px solid #cfe2f7;color:var(--navy);padding:4px 14px;border-radius:99px;font-size:14px;font-weight:600}
-.tlb{display:flex;gap:4px}.tlb span{padding:10px 12px;font-size:14px;font-weight:600;color:#fff;background:linear-gradient(135deg,var(--b),#0a3f94);border-radius:10px}.tlb .v{background:linear-gradient(135deg,#3b8fe6,#5aa8f2)}.tlb .t{background:linear-gradient(135deg,var(--sky),#8fd0ff);color:var(--navy)}.tlb .i{background:repeating-linear-gradient(45deg,#e4f1ff,#e4f1ff 8px,#fff 8px,#fff 16px);color:var(--navy);border:1px dashed var(--b)}
-.story{height:460vh;background:var(--navy)}
-.sticky{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:36px;align-items:center;padding:90px clamp(16px,4vw,56px) 24px;background:radial-gradient(ellipse at 80% 20%,#0d3f8f,transparent 60%),var(--navy);color:#fff}
-.steps h2{color:#fff;font-size:clamp(24px,2.8vw,36px);margin-bottom:6px;text-shadow:0 0 30px rgba(77,179,255,.6)}.steps>p{color:#9fcaff;font-size:15px;margin-bottom:14px}
-.st{padding:10px 18px;border-left:3px solid rgba(255,255,255,.2);opacity:.35;transition:.35s;margin-bottom:8px}.st b{font:600 17px Sora;display:block}.st span{font-size:14px;color:#cfe4ff}.st.on{opacity:1;border-color:var(--sky);background:linear-gradient(90deg,rgba(77,179,255,.2),transparent)}
-.scv{border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 70px -8px rgba(77,179,255,.6);position:relative;width:min(100%,58vh);margin:auto}.scv canvas{width:100%;aspect-ratio:1}
-.th{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;transition:opacity .4s}.th canvas{width:54px;height:54px;border-radius:8px;border:1px solid rgba(255,255,255,.5)}
-.bar{height:5px;background:rgba(255,255,255,.15);margin-top:10px;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--sky),#fff);box-shadow:var(--glow)}
-.cv{margin:12px auto 0;width:min(100%,58vh);font-size:13px;color:#9fcaff;display:flex;gap:12px;align-items:center}
-footer{background:#020d22;color:#9fb8dc;padding:26px clamp(16px,4vw,48px);font-size:14px}
-@media(max-width:960px){.app,.sticky{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sticky{overflow:auto;align-content:start;gap:14px}.st:not(.on){display:none}.cmp{grid-template-columns:90px 1fr 1fr}.ar{display:none}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}html{scroll-behavior:auto}}
-</style></head><body>
-<header><div class="logos">
-<img src="img/senamhi.png" alt="SENAMHI" onerror="this.outerHTML='<span class=fb>SENAMHI</span>'">
-<img src="img/minam.png" alt="Ministerio del Ambiente" onerror="this.outerHTML='<span class=fb>MINAM</span>'"></div>
-<nav class="tabs"><a href="./index.html" id="tr">Pronóstico real</a><a href="#metodologia" id="tm">Metodología</a></nav></header>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#04173a">
+<title>Metodología · CorrDiff Perú</title>
+<link rel="stylesheet" href="assets/metodologia.css?v=real1">
+</head>
+<body>
+<header class="header">
+  <div class="logos">
+    <img src="img/senamhi.png" alt="SENAMHI" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>SENAMHI</span>
+    <img src="img/minam.png" alt="MINAM" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>MINAM</span>
+  </div>
+  <nav class="tabs" aria-label="Navegación"><a href="./index.html">Pronóstico</a><a href="#metodologia" class="on" aria-current="page">Metodología</a></nav>
+</header>
 
-<div class="hero" id="hero"><canvas class="px" id="hc"></canvas><div class="shade"></div>
-<div class="hc"><h1 id="h1"></h1><p id="hp"></p><span class="hint">Mueve el cursor sobre el mapa: donde pasas, el ruido se disipa</span></div></div>
+<main>
+<section class="hero" id="metodologia">
+  <canvas id="heroNoise" aria-hidden="true" width="96" height="48"></canvas>
+  <div class="shade"></div>
+  <div class="hc">
+    <h1>Del ruido gaussiano<br>al mapa de lluvia</h1>
+    <p>CorrDiff corrige el pronóstico GFS en dos etapas: una estimación determinista y una corrección probabilística que aporta estructura a escala más fina.</p>
+    <a class="btn" href="#story">Explorar la difusión ↓</a>
+  </div>
+</section>
 
-<main id="res"><div class="wrap"><span class="badge"><i></i><span id="bd"></span></span>
-<div class="app">
-<aside class="glass ctl"><b style="font:600 18px Sora">Pronóstico</b><label>Variable</label><div class="seg" id="vseg"><button data-v="pr" class="on">Precipitación</button><button data-v="tmax">T. máxima</button><button data-v="tmin">T. mínima</button></div>
-<div id="runw" hidden><label>Corrida</label><select id="run"></select></div>
-<label>Plazo <span id="dl"></span></label><input type="range" id="dr" min="1" max="15" value="5">
-<button class="btn g" id="pl" style="width:100%;margin-top:10px">▶ Recorrer plazos</button>
-<label>Campo</label><div class="seg" id="seg"><button data-f="mem" class="on">Miembro</button><button data-f="med">Mediana</button><button data-f="ext" id="bext">Percentil 90</button><button data-f="prob">Probabilidad</button></div>
-<div id="o1"><label>Miembro <span id="ml"></span></label><input type="range" id="mr" min="1" max="20" value="1"></div>
-<div id="o2" hidden><label>Umbral <span id="ul"></span></label><input type="range" id="th2" min="1" max="50" value="10"></div>
-<div class="chips" id="chips"></div></aside>
-<div><div class="mp"><canvas class="px" id="mc"></canvas><span id="tip"></span></div>
-<div class="lg"><i id="lgd"></i><div id="lgt"></div></div></div>
-<div class="side"><figure><canvas class="px" id="gc"></canvas><figcaption>GFS (entrada)</figcaption></figure><figure><canvas class="px" id="uc"></canvas><figcaption>Fase 1: U-Net</figcaption></figure>
-<div class="glass" style="padding:10px"><canvas id="ec" width="300" height="80"></canvas><p class="ecl" id="ecl">Pasa el cursor por el mapa para ver los 20 miembros en ese punto.</p></div></div>
-</div></div></main>
+<section class="overview"><div class="wrap">
+  <h2>Una adaptación de CorrDiff</h2>
+  <p class="lead">La U-Net estima el campo central de precipitación. El modelo de difusión condicionado aprende el residuo respecto de PISCOp y genera un ensamble de posibles correcciones.</p>
+  <div class="pipe">
+    <div class="nd"><b>Entrada</b>GFS, DEM, pendiente, plazo, sen/cos del día y máscara.</div><i class="ar" aria-hidden="true"></i>
+    <div class="nd"><b>Fase 1 · U-Net</b>Estima la precipitación en el dominio objetivo.</div><i class="ar" aria-hidden="true"></i>
+    <div class="nd"><b>Residuo de entrenamiento</b>r = z<sub>PISCO</sub> − ẑ<sub>U-Net</sub>.</div><i class="ar" aria-hidden="true"></i>
+    <div class="nd m"><b>Fase 2 · Difusión</b>Aprende una distribución de residuos condicionada por la entrada y U-Net.</div><i class="ar" aria-hidden="true"></i>
+    <div class="nd"><b>Salida operacional</b>20 miembros de precipitación. Se obtienen percentiles y probabilidades.</div>
+  </div>
+  <div class="comparison" role="table" aria-label="Comparación metodológica">
+    <div class="comparison-row comparison-head" role="row"><span role="columnheader">Etapa</span><span role="columnheader">CorrDiff de referencia</span><span role="columnheader">Adaptación a precipitación</span></div>
+    <div class="comparison-row" role="row"><b role="rowheader">Entrada</b><span role="cell">Modelo de gran escala</span><span role="cell">GFS y canales condicionantes</span></div>
+    <div class="comparison-row" role="row"><b role="rowheader">Objetivo</b><span role="cell">Campos de alta resolución</span><span role="cell">Precipitación PISCOp en espacio transformado</span></div>
+    <div class="comparison-row" role="row"><b role="rowheader">Fase 1</b><span role="cell">Regresión determinista</span><span role="cell">Estimación U-Net</span></div>
+    <div class="comparison-row" role="row"><b role="rowheader">Fase 2</b><span role="cell">Difusión del residuo</span><span role="cell">Difusión condicionada del residuo de precipitación</span></div>
+    <div class="comparison-row" role="row"><b role="rowheader">Salida</b><span role="cell">Realizaciones corregidas</span><span role="cell">20 miembros y sus estadísticas</span></div>
+  </div>
+  <div class="case-info">
+    <div><span class="case-kicker">Caso real de precipitación</span><h3 id="caseTitle">Corrida 24/12/2026 · 00 UTC · D04</h3><p id="caseWindow">Acumulación de 24 horas · Miembro 01</p></div>
+    <div class="case-grid"><span>Grilla <b id="caseGrid">192 × 136 · 0.10°</b></span><span>Fuente <b>Archivos publicados</b></span></div>
+  </div>
+  <p class="method-note">Los campos inicial y final son GFS, U-Net y un miembro real de CorrDiff. Los estados de ruido se construyen para explicar la difusión: no son estados intermedios guardados por el modelo ni una inferencia ejecutada en el navegador.</p>
+  <p id="caseStatus" class="case-status" role="status">Cargando el caso meteorológico…</p>
+</div></section>
 
-<main id="met" hidden>
-<section><div class="wrap"><h2>Una adaptación de CorrDiff</h2>
-<p class="lead">CorrDiff corrige en dos fases: una red determinista estima la media y un modelo de difusión aprende el residuo. Aquí se aplicó la misma idea, pero con el GFS como entrada y PISCOp como salida.</p>
-<div class="pipe"><div class="nd"><b>Entrada</b>GFS más 6 canales: DEM, pendiente, plazo, sen, cos y máscara. Forma [B, 7, 64, 64].</div><i class="ar"></i>
-<div class="nd"><b>Fase 1: U-Net</b>Predice la media condicional: ẑ_UNet = z_GFS + f(X).</div><i class="ar"></i>
-<div class="nd"><b>Residuo</b>r = z_PISCO − ẑ_UNet. Es lo que la U-Net no explica.</div><i class="ar"></i>
-<div class="nd m"><b>Fase 2: difusión</b>Aprende r a partir de ruido, condicionada por la entrada y la U-Net.</div><i class="ar"></i>
-<div class="nd"><b>Salida</b>20 miembros: ẑ(m) = ẑ_UNet + r̂(m), invertidos y con piso en 0.</div></div>
-<div class="cmp" id="cmp"></div></div></section>
+<section class="story" id="story" aria-label="Secuencia de difusión condicionada">
+  <div class="sticky">
+    <div class="steps">
+      <h2>Agregar ruido, quitar ruido</h2>
+      <p class="step-hint">Desplázate por la página o selecciona una etapa.</p>
+      <div id="steps" class="step-list">
+        <button class="st on" type="button" data-stage="0" aria-current="step"><b>GFS · Condición de entrada</b><span>Pronóstico real en la grilla del producto: la condición no se destruye durante la difusión del residuo.</span></button>
+        <button class="st" type="button" data-stage="1"><b>U-Net · Estimación determinista</b><span>La primera fase corrige el GFS y aporta la estimación de referencia.</span></button>
+        <button class="st" type="button" data-stage="2"><b>Residuo de ejemplo</b><span>Diferencia en espacio logarítmico entre U-Net y el miembro real 01.</span></button>
+        <button class="st" type="button" data-stage="3"><b>Proceso directo</b><span>Se atenúa el residuo y se suma ruido gaussiano progresivamente.</span></button>
+        <button class="st" type="button" data-stage="4"><b>Ruido puro</b><span>En el proceso inverso, el punto de partida es ruido. GFS y U-Net siguen disponibles.</span></button>
+        <button class="st" type="button" data-stage="5"><b>Proceso inverso condicionado</b><span>Demostración del retiro de ruido: primero estructura gruesa y después detalle fino.</span></button>
+        <button class="st" type="button" data-stage="6"><b>CorrDiff · Miembro 01</b><span>Campo final real: la U-Net más la corrección del miembro, expresada en mm.</span></button>
+      </div>
+      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+      <label class="range-label" for="progressControl">Progreso de la secuencia <output id="progressValue">0 %</output></label>
+      <input id="progressControl" type="range" min="0" max="100" value="0" step="1" disabled>
+    </div>
+    <div class="visual">
+      <div class="visual-head">
+        <div><h3 id="mapTitle">GFS · precipitación</h3><p id="mapSubtitle">D04 · acumulación de 24 horas</p></div><span id="mapKind" class="pill">Dato real</span>
+      </div>
+      <div class="map-layout">
+        <figure class="main-map">
+          <div class="map-box"><canvas id="storyCanvas" width="408" height="576" aria-label="Campo meteorológico de la etapa seleccionada"></canvas><div id="loadingOverlay" class="map-empty">Cargando datos reales…</div></div>
+          <figcaption id="mapCaption">Pronóstico GFS en la grilla publicada.</figcaption>
+        </figure>
+        <aside class="conditions" aria-label="Campos condicionantes">
+          <h4>Condición fija</h4>
+          <figure><canvas id="gfsThumb" width="408" height="576" aria-label="Campo GFS"></canvas><figcaption>GFS</figcaption></figure>
+          <figure><canvas id="unetThumb" width="408" height="576" aria-label="Campo U-Net"></canvas><figcaption>U-Net</figcaption></figure>
+        </aside>
+      </div>
+      <div class="legend">
+        <div class="legend-title" id="legendTitle">Precipitación acumulada (mm)</div>
+        <div id="legendBar" class="legend-bar"></div>
+        <div id="legendTicks" class="legend-ticks"></div>
+      </div>
+      <div class="equation">
+        <canvas id="scheduleCanvas" width="240" height="72" aria-label="Curva de señal restante"></canvas>
+        <div><div class="formula" id="equationText">GFS → U-Net</div><span id="timeText">Condición del pronóstico</span></div>
+      </div>
+    </div>
+  </div>
+</section>
 
-<section class="story" id="story" style="padding:0"><div class="sticky">
-<div class="steps"><h2>Agregar ruido, quitar ruido</h2><p>Animación ilustrativa con datos sintéticos: aquí se difunde el residuo de la U-Net, no la lluvia.</p><div id="steps"></div><div class="bar"><i id="bar"></i></div></div>
-<div><div class="scv"><canvas class="px" id="sc"></canvas>
-<div class="th" id="th"><canvas class="px" id="t1" title="GFS"></canvas><canvas class="px" id="t2" title="U-Net"></canvas><canvas class="px" id="t3" title="DEM"></canvas><canvas class="px" id="t4" title="Pendiente"></canvas></div></div>
-<div class="cv"><canvas id="cu" width="200" height="60"></canvas><span id="tl"></span></div></div></div></section>
-
-<section><div class="wrap"><h2>Datos y entrenamiento</h2>
-<div class="chs"><span>GFS: log y normalización</span><span>DEM</span><span>Pendiente</span><span>Plazo / 15</span><span>sen((d−1)/N)</span><span>cos((d−1)/N)</span><span>Máscara PISCOp</span></div>
-<div class="chs"><span>z(P) = (ln(1 + P/P₀) − μ) / σ</span><span>P₀ = 1 mm</span><span>μ y σ solo del entrenamiento</span><span>El mar es NaN y no entra en la pérdida</span></div>
-<p class="lead" style="margin-bottom:12px">Partición por fecha válida. Se descartan las corridas cuyos 15 plazos cruzan fronteras entre conjuntos.</p>
-<div class="tlb"><span style="flex:3">Entrenamiento 2021–2023</span><span class="v" style="flex:1">Validación 2024</span><span class="t" style="flex:1">Prueba 2025</span><span class="i" style="flex:1.2">Inferencia 2026</span></div></div></section>
+<section class="closing"><div class="wrap">
+  <h2>Datos y entrenamiento</h2>
+  <p class="lead">La precipitación se representa en un espacio transformado antes de entrenar la red. PISCOp es la referencia de entrenamiento, no el pronóstico CorrDiff ni la observación de la fecha ilustrada.</p>
+  <div class="chs"><span>GFS: log y normalización</span><span>DEM</span><span>Pendiente</span><span>Plazo / 15</span><span>sen((d−1)/N)</span><span>cos((d−1)/N)</span><span>Máscara PISCOp</span></div>
+  <div class="chs secondary-chips"><span>z(P) = [ln(1 + P/P₀) − μ] / σ</span><span>P₀ = 1 mm</span><span>μ y σ del entrenamiento</span><span>Sin datos: fuera de la máscara</span></div>
+  <p class="small-note">Para esta demostración se calcula el residuo a partir de ln(1 + P/P₀) de los campos publicados y se divide por su RMS espacial. No se utilizan parámetros de normalización internos del entrenamiento ni estados DDIM reales.</p>
+  <p class="small-note">Partición temporal descrita en la metodología de precipitación: se separan los conjuntos por fecha válida y se descartan las corridas que cruzan sus fronteras.</p>
+  <div class="timeline" aria-label="Partición temporal">
+    <span>Entrenamiento <b>2021–2023</b></span><span>Validación <b>2024</b></span><span>Prueba <b>2025</b></span><span>Inferencia <b>2026</b></span>
+  </div>
+  <div class="note-grid">
+    <div><h3>Durante el entrenamiento</h3><p>El residuo objetivo procede de la diferencia entre PISCOp y la estimación U-Net. El proceso directo agrega ruido al residuo, no a GFS.</p></div>
+    <div><h3>Durante el pronóstico</h3><p>La difusión condicionada genera nuevas realizaciones del residuo a partir de ruido. Los miembros finales se transforman de nuevo a unidades físicas.</p></div>
+  </div>
+  <a class="return-link" href="./index.html">Consultar el pronóstico operativo →</a>
+</div></section>
 </main>
-<footer>Servicio Nacional de Meteorología e Hidrología del Perú (SENAMHI) · Ministerio del Ambiente · Metodología inspirada en CorrDiff (NVIDIA PhysicsNeMo)</footer>
-
-<script>
-(()=>{
-const $=id=>document.getElementById(id),W=64,H=64,L=4096,T=50,TOT=100,RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
-document.querySelectorAll('canvas.px').forEach(c=>{c.width=W;c.height=H});
-let s=7;const rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const gau=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.2832*rnd()),mk=()=>new Float32Array(L);
-const E1=mk(),E2=mk();for(let i=0;i<L;i++){E1[i]=gau();E2[i]=gau()}
-const SC={pr:{log:1,P0:1,mu:0,sigma:1,zmin:0,zmax:4.2},tmax:{mu:0,sigma:1,zmin:-5,zmax:40},tmin:{mu:0,sigma:1,zmin:-15,zmax:25}},DEM={min:500,max:5000};
-const VAR={pr:{u:'mm/día',lo:1,hi:50,def:10},tmax:{u:'°C',lo:10,hi:40,def:30},tmin:{u:'°C',lo:-10,hi:15,def:0}};
-const ab=t=>Math.cos((t/T+.008)/1.008*Math.PI/2)**2,val=v=>{const c=SC[S.v],z=c.zmin+v*(c.zmax-c.zmin);return c.log?c.P0*Math.expm1(z*c.sigma+c.mu):z*c.sigma+c.mu},toV=(x,c)=>{const z=(c.log?Math.log1p(x/c.P0)-c.mu:x-c.mu)/c.sigma;return Math.max(0,Math.min(1,(z-c.zmin)/(c.zmax-c.zmin)))};
-const M=mk();for(let y=0;y<H;y++)for(let x=0;x<W;x++)M[y*W+x]=x/W>.1+.08*Math.sin(y/H*5+1)?1:0;
-const RD=[[3,14,42],[8,52,128],[24,120,226],[110,196,255],[255,255,255]];
-const lut=(R,sea)=>{const o=new Uint8Array(771);for(let k=0;k<256;k++){const v=k/255*4,i=Math.min(3,v|0),f=v-i;for(let c=0;c<3;c++)o[k*3+c]=R[i][c]+(R[i+1][c]-R[i][c])*f}o.set(sea,768);return o},LD=lut(RD,[2,9,26]),RT=[[22,70,190],[77,179,255],[255,255,255],[255,190,90],[214,60,40]],LT=lut(RT,[2,9,26]);
-function paint(cv,a,Lt=LD){const g=cv.getContext('2d'),im=g.createImageData(W,H),d=im.data;for(let i=0;i<L;i++){let v=a[i];v=v<0?0:v>1?1:v;const k=M[i]?(v*255|0)*3:768;d[i*4]=Lt[k];d[i*4+1]=Lt[k+1];d[i*4+2]=Lt[k+2];d[i*4+3]=255}g.putImageData(im,0,0)}
-function blur(a,r){const t=mk(),o=mk();for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c=0,n=0;for(let i=-r;i<=r;i++){const X=x+i;if(X>=0&&X<W){c+=a[y*W+X];n++}}t[y*W+x]=c/n}
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c=0,n=0;for(let j=-r;j<=r;j++){const Y=y+j;if(Y>=0&&Y<H){c+=t[Y*W+x];n++}}o[y*W+x]=c/n}return o}
-const topo=mk(),slope=mk();
-function mkTopo(){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const u=x/W,v=y/H;topo[y*W+x]=Math.min(1,Math.exp(-(((u-.62-.1*Math.sin(v*5))/.15)**2))+.35*u+.06*Math.sin(u*25)*Math.cos(v*14))}
-for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;slope[i]=Math.min(1,Math.hypot(topo[i+1]-topo[i-1],topo[i+W]-topo[i-W])*5)}}mkTopo();
-const B=[[.25,.35,.1,1],[.5,.62,.09,.9],[.4,.82,.12,.7],[.75,.3,.07,.85],[.88,.7,.09,.6],[.62,.15,.08,.7]];
-function truth(lead,doy,seed,dx){const o=mk(),amp=.25+.75*(.5+.5*Math.cos(6.2832*(doy-35)/365)),sh=lead/15*.12+dx+(seed?.012*Math.sin(seed*3.1):0);
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){const u=x/W,v=y/H,i=y*W+x;let p=0;for(const[b,c,r,a]of B)p+=a*Math.exp(-((u-b-sh)**2+(v-c)**2)/(2*r*r));
-p*=(.5+.7*topo[i])*(.7+.6*slope[i])*amp*(1+.3*Math.sin(x*1.7+seed*9.1)*Math.sin(y*2.3+seed*4.7));o[i]=Math.min(1,p*.85)*M[i]}return o}
-const doyOf=dt=>Math.floor((dt-new Date(dt.getFullYear(),0,0))/864e5),d0=doyOf(new Date());
-function tfield(v,lead,doy,seed,gfs){const o=mk(),c=SC[v],mx=v==='tmax',sn=gfs?0:1.2+.15*lead,se=2*Math.cos(6.2832*(doy-30)/365)*(mx?1:.6);
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,u=x/W,b=(mx?32:19)-6.5*topo[i]*4.5+se-3*Math.max(0,.3-u)+(gfs?(mx?1.8:1.2):0),
-n=sn*(Math.sin(x*.21+seed*1.7)*Math.sin(y*.17+seed*2.3)+.5*Math.sin(x*.43+y*.31+seed*3.1));o[i]=toV(b+n,c)}return o}
-const buf=mk(),tmp=mk();
-function noisy(x0,e,t,out){const a=ab(t),sa=Math.sqrt(a),sn=Math.sqrt(1-a);for(let i=0;i<L;i++)out[i]=(sa*(2*x0[i]-1)+sn*e[i]*.9+1)/2}
-
-/* HERO */
-const tg=truth(5,d0,0,0),gf=blur(truth(5,d0,0,.05).map(v=>v*.8),3),u0=blur(tg.map(v=>v*.85),2),rr=mk();
-for(let i=0;i<L;i++)rr[i]=Math.max(0,Math.min(1,.5+.6*(tg[i]-u0[i])));
-const hc=$('hc'),hg=hc.getContext('2d'),him=hg.createImageData(W,H);let mx=-1,my=-1,vis=true;
-$('hero').addEventListener('pointermove',e=>{const r=hc.getBoundingClientRect();mx=(e.clientX-r.left)/r.width;my=(e.clientY-r.top)/r.height});
-$('hero').addEventListener('pointerleave',()=>mx=-1);
-new IntersectionObserver(e=>vis=e[0].isIntersecting).observe($('hero'));
-function hero(ts){requestAnimationFrame(hero);if(!vis)return;const t=RM?2:ts/1000,cyc=.35+.5*(.5-.5*Math.cos(t*.45)),a=t*.6,ca=Math.cos(a),sa=Math.sin(a),d=him.data;
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,dx=x/W-mx,dy=y/H-my,f=mx<0?0:Math.exp(-(dx*dx+dy*dy)/.012),A=ab(Math.max(0,cyc*(1-f))*T),
-v=(Math.sqrt(A)*(2*tg[i]-1)+Math.sqrt(1-A)*(E1[i]*ca+E2[i]*sa)*.9+1)/2,k=M[i]?((v<0?0:v>1?1:v)*255|0)*3:768;d[i*4]=LD[k];d[i*4+1]=LD[k+1];d[i*4+2]=LD[k+2];d[i*4+3]=255}hg.putImageData(him,0,0)}
-requestAnimationFrame(hero);
-
-/* PESTAÑAS */
-const TX={r:['Pronóstico de precipitación a 15 días','Ensamble de 20 miembros que corrige el GFS con el detalle de PISCOp.'],m:['Del ruido gaussiano al mapa de lluvia','CorrDiff aplicado a un nuevo problema: GFS como entrada, PISCOp como salida, en dos fases.']};
-function route(first){const m=location.hash==='#metodologia';$('res').hidden=m;$('met').hidden=!m;$('tr').classList.toggle('on',!m);$('tm').classList.toggle('on',m);
-$('h1').textContent=TX[m?'m':'r'][0];$('hp').textContent=TX[m?'m':'r'][1];if(!first)scrollTo(0,0);if(m)upd()}
-addEventListener('hashchange',()=>route());
-
-/* METODOLOGÍA */
-$('cmp').innerHTML=[['','CorrDiff (referencia)','Esta implementación'],['Entrada','Campos de un modelo de gran escala','Precipitación GFS más DEM, pendiente, plazo, sen, cos y máscara'],['Objetivo','Campos de alta resolución del dominio','Precipitación PISCOp, en espacio log y con máscara'],['Fase 1','Regresión determinista (U-Net)','U-Net con corrección residual sobre el GFS'],['Fase 2','Difusión del residuo, formulación EDM','Difusión del residuo, DDPM con muestreo DDIM de ~50 pasos'],['Salida','Campos individuales','20 miembros: mediana, percentiles y probabilidades']].map((r,j)=>j?`<div class="k">${r[0]}</div><div>${r[1]}</div><div>${r[2]}</div>`:`<div class="h"></div><div class="h">${r[1]}</div><div class="h n">${r[2]}</div>`).join('');
-const ST=[['Residuo observado','r = z_PISCO − ẑ_UNet: lo que la U-Net no logró explicar.'],['Proceso directo','Se suma ruido gaussiano al residuo. Así se entrena la red.'],['Ruido puro','Sin señal: es el inicio de cada miembro del ensamble.'],['Proceso inverso (DDIM)','La red quita ruido en ~50 pasos, condicionada por los 7 canales, la U-Net y el paso de difusión.'],['Miembro = U-Net + residuo','Se invierte la transformación y se limita a cero. Otro ruido da otro miembro.']];
-$('steps').innerHTML=ST.map(a=>`<div class="st"><b>${a[0]}</b><span>${a[1]}</span></div>`).join('');
-const stEl=[...document.querySelectorAll('.st')],rc=blur(rr,3),cu=$('cu').getContext('2d');
-function thumbs(){paint($('t1'),gf);paint($('t2'),u0);paint($('t3'),topo);paint($('t4'),slope)}
-function sFrame(p){let t;if(p<=T){t=p;noisy(rr,E1,t,buf)}else{t=TOT-p;const k=Math.sqrt(ab(t));for(let i=0;i<L;i++)tmp[i]=(1-k)*rc[i]+k*rr[i];noisy(tmp,E1,t,buf)}
-paint($('sc'),p>=TOT-2?tg:buf);cu.clearRect(0,0,200,60);cu.strokeStyle='#4db3ff';cu.lineWidth=2;cu.beginPath();for(let k=0;k<=T;k++){const X=k/T*190+5,Y=54-ab(k)*48;k?cu.lineTo(X,Y):cu.moveTo(X,Y)}cu.stroke();
-cu.fillStyle='#fff';cu.beginPath();cu.arc(t/T*190+5,54-ab(t)*48,5,0,7);cu.fill();$('tl').textContent='t = '+t+' / '+T+' · señal restante '+Math.round(ab(t)*100)+'%'}
-let pend=0,last=-1;
-function upd(){pend=0;if($('met').hidden)return;const r=$('story').getBoundingClientRect(),pr=Math.max(0,Math.min(1,-r.top/(r.height-innerHeight))),p=Math.round(pr*TOT),ix=pr<.06?0:pr<.46?1:pr<.54?2:pr<.95?3:4;
-if(p!==last){last=p;sFrame(p)}stEl.forEach((e,k)=>e.classList.toggle('on',k===ix));$('bar').style.width=pr*100+'%';$('th').style.opacity=ix>=3?1:.2}
-addEventListener('scroll',()=>{if(!pend){pend=1;requestAnimationFrame(upd)}},{passive:true});
-
-/* RESULTADOS: datos reales (data/manifest.json) o demostración */
-const S={v:'pr',d:5,f:'mem',sel:0,thr:10,run:null,real:false,data:null,tok:0,tm:0},cache={},pad=n=>String(n).padStart(2,'0');
-const vdate=()=>{const b=S.run?new Date(S.run.date+'T00:00:00'):new Date();b.setDate(b.getDate()+S.d-1);return b};
-function stats(D,lo){D.med=mk();D.ext=mk();const v=new Float32Array(20);for(let i=0;i<L;i++){if(!M[i])continue;for(let k=0;k<20;k++)v[k]=D.mem[k][i];v.sort();D.med[i]=(v[9]+v[10])/2;D.ext[i]=lo?v[1]*.1+v[2]*.9:v[17]*.9+v[18]*.1}return D}
-async function getLead(){const vr=S.v,key=(S.run?S.run.id:'demo')+'_'+vr+'_'+S.d;if(cache[key])return cache[key];let D;
-if(S.real){const r=await fetch(`data/${S.run.id}/${vr}/D${pad(S.d)}.bin`);if(!r.ok)throw 0;const u=new Uint8Array(await r.arrayBuffer()),pl=k=>Float32Array.from(u.subarray(k*L,(k+1)*L),b=>b/255);D={G:pl(0),U:pl(1),mem:Array.from({length:20},(_,k)=>pl(k+2))}}
-else{const doy=doyOf(vdate()),mem=[],mean=mk(),pr=vr==='pr';for(let k=0;k<20;k++){const m=pr?truth(S.d,doy,k+1,0):tfield(vr,S.d,doy,k+1,0);mem.push(m);for(let i=0;i<L;i++)mean[i]+=m[i]/20}
-const U=blur(mean,pr?2:1);D={G:pr?blur(truth(S.d,doy,0,.05).map(v=>v*.8),3):blur(tfield(vr,S.d,doy,0,1),2),U,mem};if(pr)for(let i=0;i<L;i++)U[i]*=M[i]}
-return cache[key]=stats(D,vr==='tmin')}
-const prob=D=>{const o=mk();for(let i=0;i<L;i++)if(M[i]){let c=0;for(let k=0;k<20;k++)if(S.v==='tmin'?val(D.mem[k][i])<S.thr:val(D.mem[k][i])>S.thr)c++;o[i]=c/20}return o};
-function render(){const D=S.data;if(!D)return;const f=S.f;const pr=S.v==='pr',Lt=pr?LD:LT,pc=f==='prob',vi=VAR[S.v];paint($('mc'),f==='mem'?D.mem[S.sel]:f==='med'?D.med:f==='ext'?D.ext:prob(D),pc?LD:Lt);paint($('gc'),D.G,Lt);paint($('uc'),D.U,Lt);
-$('lgd').style.background='linear-gradient(90deg,'+(pc||pr?RD:RT).map(c=>`rgb(${c})`).join()+')';
-const v=vdate(),a=6.2832*(doyOf(v)-1)/365;$('dl').textContent='D'+pad(S.d)+' · '+v.toLocaleDateString('es-PE',{weekday:'short',day:'numeric',month:'short'});
-$('chips').innerHTML=['plazo = '+S.d+'/15','sen = '+Math.sin(a).toFixed(2),'cos = '+Math.cos(a).toFixed(2)].map(t=>'<span>'+t+'</span>').join('');
-$('lgt').innerHTML=(f==='prob'?['0%','25%','50%','75%','100%','P '+(S.v==='tmin'?'<':'>')+' '+S.thr+' '+(pr?'mm':'°C')]:[0,.25,.5,.75,1].map(x=>val(x).toFixed(pr&&val(x)>=10?0:1)).concat(vi.u)).map(t=>`<span>${t}</span>`).join('');
-$('ul').textContent=S.thr+(S.v==='pr'?' mm':' °C');$('ml').textContent=S.sel+1+' / 20';$('o1').hidden=f!=='mem';$('o2').hidden=f!=='prob';
-document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));document.querySelectorAll('#vseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.v));$('bext').textContent=S.v==='tmin'?'Percentil 10':'Percentil 90'}
-async function load(){const t=++S.tok;try{const D=await getLead();if(t!==S.tok)return;S.data=D;render()}catch(e){$('bd').textContent='No se encontraron datos para este plazo'}}
-$('dr').oninput=e=>{S.d=+e.target.value;load()};$('mr').oninput=e=>{S.sel=e.target.value-1;render()};$('th2').oninput=e=>{S.thr=+e.target.value;render()};
-$('seg').onclick=e=>{if(e.target.dataset.f){S.f=e.target.dataset.f;render()}};
-$('vseg').onclick=e=>{const v=e.target.dataset.v;if(!v||e.target.disabled)return;S.v=v;S.data=null;const c=VAR[v],h=$('th2');h.min=c.lo;h.max=c.hi;h.value=S.thr=c.def;load()};
-$('run').onchange=e=>{S.run=S.runs.find(r=>r.id===e.target.value);load()};
-$('pl').onclick=()=>{if(S.tm){clearInterval(S.tm);S.tm=0;$('pl').textContent='▶ Recorrer plazos'}else{$('pl').textContent='❚❚ Pausar';S.tm=setInterval(()=>{S.d=S.d%15+1;$('dr').value=S.d;load()},1300)}};
-const tip=$('tip'),ec=$('ec').getContext('2d');
-$('mc').onpointermove=e=>{const r=e.target.getBoundingClientRect(),X=Math.min(W-1,Math.floor((e.clientX-r.left)/r.width*W)),Y=Math.min(H-1,Math.floor((e.clientY-r.top)/r.height*H)),i=Y*W+X,D=S.data;if(!D)return;
-tip.style.opacity=1;tip.style.left=Math.min(e.clientX-r.left+14,r.width-130)+'px';tip.style.top=(e.clientY-r.top)+'px';
-if(!M[i]){tip.textContent='Mar (sin dato)';return}
-const v=D.mem.map(m=>m[i]).sort((a,b)=>a-b);tip.textContent=val(D.med[i]).toFixed(1)+' '+VAR[S.v].u+' (mediana) · '+Math.round(DEM.min+topo[i]*(DEM.max-DEM.min))+' msnm';
-ec.clearRect(0,0,300,80);v.forEach((x,k)=>{const g=ec.createLinearGradient(0,76-x*70,0,76);g.addColorStop(0,'#fff');g.addColorStop(1,'#1c78e0');ec.fillStyle=g;ec.fillRect(k*15+2,76-x*70,11,x*70)});
-const ln=(x,d)=>{ec.setLineDash(d);ec.strokeStyle='#fff';ec.lineWidth=2;ec.beginPath();ec.moveTo(0,76-x*70);ec.lineTo(300,76-x*70);ec.stroke()};ln(D.U[i],[]);ln(D.G[i],[4,4]);
-$('ecl').textContent='Barras: 20 miembros. Línea continua: U-Net, '+val(D.U[i]).toFixed(1)+' '+VAR[S.v].u.replace('/día','')+'. Discontinua: GFS, '+val(D.G[i]).toFixed(1)+' '+VAR[S.v].u.replace('/día','')+'.'};
-$('mc').onpointerleave=()=>tip.style.opacity=0;
-(async()=>{try{const r=await fetch('data/manifest.json',{cache:'no-cache'});if(!r.ok)throw 0;const m=await r.json(),q=await fetch('data/static.bin');if(!q.ok)throw 0;const st=new Uint8Array(await q.arrayBuffer());
-for(const k in m.scale)SC[k]=Object.assign(SC[k]||{},m.scale[k]);if(m.dem)Object.assign(DEM,m.dem);if(m.vars)document.querySelectorAll('#vseg button').forEach(b=>b.disabled=!m.vars.includes(b.dataset.v));for(let i=0;i<L;i++){M[i]=st[i]?1:0;topo[i]=st[L+i]/255;slope[i]=st[2*L+i]/255}
-S.real=true;S.runs=m.runs;S.run=m.runs[0];$('run').innerHTML=m.runs.map(r=>`<option value="${r.id}">${r.label||r.id}</option>`).join('');$('runw').hidden=false;$('bd').textContent='Datos operativos'}
-catch(e){$('bd').textContent='Modo demostración: datos sintéticos'}
-thumbs();route(true);load()})();
-document.querySelectorAll('.tilt').forEach(c=>{c.onpointermove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*12}deg) rotateX(${-y*12}deg)`};c.onpointerleave=()=>c.style.transform=''});
-})();
-</script></body></html>
+<footer>Servicio Nacional de Meteorología e Hidrología del Perú (SENAMHI) · Ministerio del Ambiente · Metodología inspirada en CorrDiff.</footer>
+<script type="module" src="assets/metodologia.mjs?v=real1"></script>
+</body></html>
