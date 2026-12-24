@@ -9,7 +9,7 @@ const scales={
 const rgb=hex=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
 for(const s of Object.values(scales))s.rgb=s.colors.map(rgb);
 let reader=null,catalog=[],variable="pr",lead=1,selectedField="diffusion_median",member=1,threshold=10;
-let frame=null,point=null,series=null,requestId=0,seriesId=0,timer=null,localMode=false,loading=false;
+let frame=null,point=null,series=null,requestId=0,seriesId=0,timer=null,loading=false;
 const mapEls=[$("gfs"),$("unet"),$("corr")];
 // Cachés de render: los campos invariables no se convierten otra vez.
 let overlayCache=new WeakMap(), geoVersion=0;
@@ -312,8 +312,8 @@ async function loadFrame(){
         if(!corr)throw Error("Campo no disponible");
         frame={gfs:summary.gfs,unet:summary.unet,corr,variable:v,field:f,reader:rr};
         redraw();
-        status(localMode?"Datos reales abiertos localmente.":"Datos reales · corrida "+rr.manifest.cycle+" · verificación SHA-256 correcta.");
-        $("dataTag").textContent=localMode?"Local":"Datos reales";
+        status("Datos reales · corrida "+rr.manifest.cycle+" · verificación SHA-256 correcta.");
+        $("dataTag").textContent="Datos reales";
         if(point)showPoint(point.lat,point.lon);
         drawSeries();scheduleWarm();
     }catch(e){
@@ -420,8 +420,7 @@ document.querySelectorAll("[data-var]").forEach(b=>b.onclick=()=>{
     loadFrame();if(point)loadSeries();
 });
 new ResizeObserver(drawSeries).observe($("series"));
-async function useReader(r,local=false){stop();cancelSelection();requestId++;seriesId++;reader=r;localMode=local;controlsKey='';legendKey='';variable=r.manifest.variables.pr?"pr":Object.keys(r.manifest.variables)[0];lead=1;point=null;frame=null;series=null;selectedField="diffusion_median";reader.setPreferredVariable(variable);$("emptyChart").hidden=false;$("emptyChart").textContent="Selecciona un punto en el mapa.";$("pointLabel").textContent="Selecciona un punto en el mapa.";$("download").disabled=true;$("runLabel").textContent=cycleLabel(r.manifest.cycle);enable(true);updateFieldOptions();await loadFrame();}
-async function openRun(id){try{const r=await ForecastReader.open(new URL("data/"+id+"/manifest.json",location.href));await useReader(r,false);}catch(e){status("No se pudo abrir esta corrida: "+e.message,true);}}
+async function useReader(r){stop();cancelSelection();requestId++;seriesId++;reader=r;controlsKey='';legendKey='';variable=r.manifest.variables.pr?"pr":Object.keys(r.manifest.variables)[0];lead=1;point=null;frame=null;series=null;selectedField="diffusion_median";reader.setPreferredVariable(variable);$("emptyChart").hidden=false;$("emptyChart").textContent="Selecciona un punto en el mapa.";$("pointLabel").textContent="Selecciona un punto en el mapa.";$("download").disabled=true;$("runLabel").textContent=cycleLabel(r.manifest.cycle);enable(true);updateFieldOptions();await loadFrame();}
+async function openRun(id){try{const r=await ForecastReader.open(new URL("data/"+id+"/manifest.json",location.href));await useReader(r);}catch(e){status("No se pudo abrir esta corrida: "+e.message,true);}}
 $("run").onchange=e=>openRun(e.target.value);
-$("local").onchange=async(e)=>{const list=[...e.target.files],m=list.find(f=>f.name==="manifest.json");if(!m){status("Selecciona la carpeta que contiene manifest.json.",true);return;}try{const prefix=m.webkitRelativePath.slice(0,-"manifest.json".length),files=new Map(list.filter(f=>f.webkitRelativePath.startsWith(prefix)).map(f=>[f.webkitRelativePath.slice(prefix.length),f]));const fetcher=async url=>{const key=decodeURIComponent(new URL(url).pathname.slice(1)),f=files.get(key);return f?new Response(f):new Response("",{status:404});};const r=await ForecastReader.open("https://local.invalid/manifest.json",{fetcher});$("run").replaceChildren(new Option(cycleLabel(r.manifest.cycle)+" (local)",r.manifest.cycle));$("run").onchange=null;await useReader(r,true);}catch(err){status("No se pudo abrir la carpeta: "+err.message,true);}finally{e.target.value="";}};
-(async()=>{try{const response=await fetch("data/runs.json",{cache:"no-cache"});if(!response.ok)throw Error("Sin catálogo publicado");const c=await response.json();catalog=c.runs??[];if(!catalog.length)throw Error("No hay corridas");$("run").replaceChildren(...catalog.map(e=>new Option(cycleLabel(e.id),e.id)));await openRun(catalog[0].id);}catch(e){try{const r=await ForecastReader.open(new URL("data/2026122400/manifest.json",location.href));$("run").replaceChildren(new Option(cycleLabel(r.manifest.cycle),r.manifest.cycle));await useReader(r,false);}catch{status("Las corridas todavía no están publicadas. Puedes consultar tus archivos con «Abrir carpeta local». No se presentan datos sintéticos.",true);enable(false);}}})();
+(async()=>{try{const response=await fetch("data/runs.json",{cache:"no-cache"});if(!response.ok)throw Error("Sin catálogo publicado");const c=await response.json();catalog=c.runs??[];if(!catalog.length)throw Error("No hay corridas");$("run").replaceChildren(...catalog.map(e=>new Option(cycleLabel(e.id),e.id)));await openRun(catalog[0].id);}catch(e){try{const r=await ForecastReader.open(new URL("data/2026122400/manifest.json",location.href));$("run").replaceChildren(new Option(cycleLabel(r.manifest.cycle),r.manifest.cycle));await useReader(r);}catch{status("No hay corridas publicadas disponibles. Intenta actualizar la página más tarde. No se presentan datos sintéticos.",true);enable(false);}}})();

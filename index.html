@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#102e48">
 <title>CorrDiff Perú | Pronóstico meteorológico</title>
-<link rel="stylesheet" href="assets/visor.css">
+<link rel="stylesheet" href="assets/visor.css?v=ui2">
 </head>
 <body>
 <header class="header">
@@ -15,7 +15,8 @@
   <nav><a class="active" href="./index.html">Pronóstico</a><a href="metodologia.html#metodologia">Metodología</a></nav>
 </header>
 <main>
-<section class="intro">
+<section class="intro" id="forecastHero">
+  <canvas id="forecastNoise" class="intro-noise" aria-hidden="true"></canvas>
   <div><h1>Pronóstico meteorológico<br>de alta resolución</h1><p>Un ensamble de 20 miembros para explorar la evolución espacial, la incertidumbre y las correcciones del GFS.</p></div>
   <div class="runinfo"><span class="statusdot"></span><div><small>INICIALIZACIÓN</small><strong id="runLabel">Sin corrida seleccionada</strong><span id="coverage">Esperando datos</span></div></div>
 </section>
@@ -32,7 +33,6 @@
     <label for="day">Plazo <output id="dayLabel">D01</output></label><input id="day" type="range" min="1" max="15" value="1" disabled>
     <div class="transport"><button id="prev" aria-label="Día anterior" disabled>←</button><button id="play" disabled>▶ Animar</button><button id="next" aria-label="Día siguiente" disabled>→</button></div>
     <div class="detail"><span>Grilla original del producto</span><b id="gridLabel">—</b><span>Ventana válida</span><b id="dateLabel">—</b></div>
-    <div class="local"><label class="upload">Abrir carpeta local<input id="local" type="file" webkitdirectory multiple hidden></label><small>Selecciona la carpeta que contiene manifest.json. Los datos locales no se envían a Internet.</small></div>
   </aside>
   <section class="results">
     <div class="card maps">
@@ -50,5 +50,6 @@
 </div>
 </main>
 <footer>CorrDiff Perú · Prototipo de visualización de resultados modelados · Los pronósticos deben interpretarse junto con el análisis meteorológico oficial.</footer>
-<script type="module" src="assets/visor.mjs"></script>
+<script type="module" src="assets/visor.mjs?v=ui2"></script>
+<script type="module" src="assets/hero.mjs?v=ui2"></script>
 </body></html>
