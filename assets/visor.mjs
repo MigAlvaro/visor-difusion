@@ -1,4 +1,5 @@
 import {ForecastReader} from "./lector_visor_v2.mjs?v=perf1";
+import {lineRecords,parseRegions,viewportFor,cellAtViewport,containsCell} from "./regiones.mjs?v=region1";
 const $=id=>document.getElementById(id), pad=x=>String(x).padStart(2,"0");
 const fields=[["diffusion_median","Mediana (P50)"],["diffusion_mean","Media"],["diffusion_p05","Percentil 05"],["diffusion_p95","Percentil 95"],["member","Miembro individual"],["prob","Probabilidad ≥ umbral"]];
 const scales={
@@ -32,9 +33,11 @@ let frame=null,point=null,series=null,requestId=0,seriesId=0,timer=null,loading=
 const mapEls=[$("gfs"),$("unet"),$("corr")];
 // Cachés de render: los campos invariables no se convierten otra vez.
 let overlayCache=new WeakMap(), geoVersion=0;
-const rasterCache=new WeakMap(), lastDraw=new WeakMap();
+let rasterCache=new WeakMap();
+const lastDraw=new WeakMap();
 let playing=false, animationId=0, warmId=0, warmTimer=null, selectionTimer=null;
 let controlsKey="", legendKey="";
+let selectedRegion=null, regionList=[], regionById=new Map();
 
 function status(text,error=false){$("notice").textContent=text;$("notice").classList.toggle("error",error);}
 function enable(state){for(const el of [$("run"),$("day"),$("prev"),$("next"),$("play"),$("field"),...document.querySelectorAll("[data-var]")])el.disabled=!state;}
@@ -66,7 +69,34 @@ function legend(){
     }
     $("probLegend").hidden=selectedField!=="prob";
 }
-const noDataColor=[230,237,243];
+let noDataColor=document.documentElement.dataset.theme==="light"?[230,237,243]:[43,59,79];
+function themeUI(theme,persist=true){
+    const dark=theme!=="light",root=document.documentElement;
+    root.dataset.theme=dark?"dark":"light";
+    $("themeColor").setAttribute("content",dark?"#0d1929":"#f1f5f8");
+    $("themeIcon").textContent=dark?"☀":"☾";
+    $("themeText").textContent=dark?"Claro":"Oscuro";
+    $("themeToggle").setAttribute("aria-label",dark?"Cambiar a modo claro":"Cambiar a modo oscuro");
+    $("themeToggle").title=dark?"Cambiar a modo claro":"Cambiar a modo oscuro";
+    noDataColor=dark?[43,59,79]:[230,237,243];
+    if(persist){
+        try{localStorage.setItem("corrdiff-theme",root.dataset.theme);}catch(_){}
+        // El color de celdas faltantes y la grilla se adaptan al tema.
+        rasterCache=new WeakMap();overlayCache=new WeakMap();geoVersion++;
+        redraw();drawSeries();
+    }
+}
+$("themeToggle").onclick=()=>themeUI(document.documentElement.dataset.theme==="dark"?"light":"dark");
+themeUI(document.documentElement.dataset.theme,false);
+$("toggleControls").onclick=()=>{
+    const collapsed=!$("configPanel").hidden;
+    $("configPanel").hidden=collapsed;
+    $("workspace").classList.toggle("is-collapsed",collapsed);
+    $("toggleControls").setAttribute("aria-expanded",String(!collapsed));
+    $("panelText").textContent=collapsed?"Mostrar configuración":"Ocultar configuración";
+    $("panelIcon").textContent=collapsed?"▸":"▥";
+    requestAnimationFrame(drawSeries);
+};
 function color(value,s){
     if(!Number.isFinite(value))return noDataColor;
     if(s.lookup){
@@ -80,148 +110,96 @@ function color(value,s){
 
 
 // ======================================================
-// LÍMITES DEPARTAMENTALES DEL PERÚ
+// Departamento: extensión geográfica y contorno de referencia.
+// Se conserva el GeoJSON de límites originales sin reemplazarlo.
 // ======================================================
+let departmentLines=[], referenceLines=[];
+function refreshGeo(){
+    geoVersion++;overlayCache=new WeakMap();redraw();
+}
+fetch("geo/departamentos.geojson")
+    .then(r=>{if(!r.ok)throw Error("GeoJSON de límites no disponible");return r.json();})
+    .then(fc=>{
+        departmentLines=(fc.features||[]).flatMap(f=>lineRecords(f.geometry));
+        refreshGeo();
+        console.log("Límites departamentales cargados:",departmentLines.length);
+    }).catch(e=>console.warn("Límites originales:",e));
 
-let departmentLines = [];
+fetch("geo/regiones_departamentales.geojson")
+    .then(r=>{if(!r.ok)throw Error("Capa nominada no disponible");return r.json();})
+    .then(fc=>{
+        regionList=parseRegions(fc);
+        if(regionList.length!==25)throw Error("Se esperaban 25 departamentos/regiones");
+        regionById=new Map(regionList.map(r=>[r.id,r]));
+        referenceLines=regionList.flatMap(r=>r.lines);
+        const select=$("department");
+        select.replaceChildren(new Option("Dominio completo",""),...regionList.map(r=>new Option(r.name,r.id)));
+        select.disabled=false;
+        $("regionStatus").textContent="";
+        refreshGeo();
+    }).catch(e=>{
+        $("department").disabled=true;
+        $("regionStatus").textContent="No se pudo cargar la capa de departamentos.";
+        console.warn("Departamentos:",e);
+    });
 
-function collectDepartmentLines(geometry) {
+function clearSelectedPoint(){
+    point=null;series=null;seriesId++;
+    $("pointLabel").textContent="Selecciona un punto en el mapa.";
+    $("emptyChart").hidden=false;
+    $("emptyChart").textContent="El meteograma aparecerá al seleccionar una coordenada válida.";
+    $("download").disabled=true;
+    for(const k of ["gfs","unet","corr"])$(k+"Value").textContent="—";
+    drawSeries();
+}
+function applyRegion(id){
+    selectedRegion=regionById.get(String(id))||null;
+    $("department").value=selectedRegion?.id||"";
+    $("regionTag").textContent=selectedRegion?.name||"Dominio completo";
+    $("resetRegion").hidden=!selectedRegion;
+    $("regionHint").hidden=!selectedRegion;
+    // Si el punto no entra en el nuevo recorte, eliminarlo y cancelar su serie.
+    hoverPending=null;
+    if(reader&&point){
+        const g=reader.variable(variable).grid,v=viewportFor(g,selectedRegion);
+        const cell=reader.nearestCell(variable,point.lat,point.lon);
+        if(!containsCell(v,cell))clearSelectedPoint();
+    }
+    refreshGeo();
+}
+$("department").onchange=e=>applyRegion(e.target.value);
+$("resetRegion").onclick=()=>applyRegion("");
 
-    if (!geometry) return;
-
-    if (geometry.type === "LineString") {
-
-        departmentLines.push(
-            geometry.coordinates
-        );
-
-    } else if (
-        geometry.type === "MultiLineString"
-    ) {
-
-        departmentLines.push(
-            ...geometry.coordinates
-        );
-
-    } else if (
-        geometry.type === "GeometryCollection"
-    ) {
-
-        geometry.geometries.forEach(
-            collectDepartmentLines
-        );
+function pathLines(ctx,lines,view,W,H){
+    ctx.beginPath();
+    for(const l of lines){
+        if(l.east<view.west||l.west>view.east||l.north<view.south||l.south>view.north)continue;
+        let first=true;
+        for(const q of l.coords){
+            const x=(q[0]-view.west)/(view.east-view.west)*W;
+            const y=(view.north-q[1])/(view.north-view.south)*H;
+            if(!Number.isFinite(x)||!Number.isFinite(y)){first=true;continue;}
+            if(first){ctx.moveTo(x,y);first=false;}else ctx.lineTo(x,y);
+        }
     }
 }
-
-
-// Cargar límites departamentales una sola vez
-
-fetch("geo/departamentos.geojson")
-    .then(response => {
-
-        if (!response.ok) {
-
-            throw new Error(
-                "No se encontró el GeoJSON departamental"
-            );
-        }
-
-        return response.json();
-    })
-
-    .then(data => {
-
-        departmentLines = [];
-
-        data.features.forEach(feature => {
-
-            collectDepartmentLines(
-                feature.geometry
-            );
-        });
-
-        console.log(
-            "Límites departamentales cargados:",
-            departmentLines.length
-        );
-
-        geoVersion++; overlayCache=new WeakMap();
-        redraw();
-    })
-
-    .catch(error => {
-
-        console.warn(
-            "Error cargando departamentos:",
-            error
-        );
-    });
-
-
-// Dibujar los límites en cada mapa meteorológico
-
-function drawDepartments(
-    ctx,
-    canvas,
-    x0,
-    x1,
-    y0,
-    y1
-) {
-
-    if (!departmentLines.length) return;
-
-    ctx.save();
-
-    ctx.beginPath();
-
-    departmentLines.forEach(line => {
-
-        line.forEach((coord, i) => {
-
-            const lon = coord[0];
-            const lat = coord[1];
-
-            const x =
-                (lon - x0) /
-                (x1 - x0) *
-                canvas.width;
-
-            const y =
-                (y1 - lat) /
-                (y1 - y0) *
-                canvas.height;
-
-            if (i === 0) {
-
-                ctx.moveTo(x, y);
-
-            } else {
-
-                ctx.lineTo(x, y);
-            }
-        });
-    });
-
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-
-    // Halo blanco para mejorar el contraste
-
-    ctx.strokeStyle = "rgba(255,255,255,0.85)";
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-
-    // Línea departamental principal
-
-    ctx.strokeStyle = "rgba(25,35,45,0.90)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    ctx.restore();
+function drawDepartments(ctx,view,W,H){
+    const lines=departmentLines.length?departmentLines:referenceLines;
+    if(lines.length){
+        ctx.save();pathLines(ctx,lines,view,W,H);
+        ctx.lineJoin="round";ctx.lineCap="round";
+        ctx.strokeStyle="rgba(255,255,255,.68)";ctx.lineWidth=2.2;ctx.stroke();
+        ctx.strokeStyle="rgba(20,32,45,.92)";ctx.lineWidth=1.0;ctx.stroke();ctx.restore();
+    }
+    if(selectedRegion){
+        // Resalte del contorno aproximado: no se aplica una máscara administrativa.
+        ctx.save();pathLines(ctx,selectedRegion.lines,view,W,H);
+        ctx.lineJoin="round";ctx.lineCap="round";
+        ctx.strokeStyle="rgba(6,31,41,.95)";ctx.lineWidth=4.1;ctx.stroke();
+        ctx.strokeStyle="#28e5cd";ctx.lineWidth=2.1;ctx.stroke();
+        ctx.restore();
+    }
 }
-
-// ======================================================
 
 function rasterFor(a,g,scale) {
     let byScale=rasterCache.get(a);
@@ -237,57 +215,53 @@ function rasterFor(a,g,scale) {
     ctx.putImageData(im,0,0);byScale.set(scale,off);return off;
 }
 
-function overlayFor(g,w,h) {
+function overlayFor(g,view,W,H){
     const cached=overlayCache.get(g);
-    if(cached && cached.width===w && cached.height===h)return cached;
-    const off=document.createElement("canvas");off.width=w;off.height=h;
-    const ctx=off.getContext("2d");
-    const x0=g.longitude[0]-(g.longitude[1]-g.longitude[0])/2;
-    const x1=g.longitude.at(-1)+(g.longitude.at(-1)-g.longitude.at(-2))/2;
-    const y1=g.latitude[0]+(g.latitude[0]-g.latitude[1])/2;
-    const y0=g.latitude.at(-1)-(g.latitude.at(-2)-g.latitude.at(-1))/2;
-    ctx.strokeStyle="#17364b23";ctx.lineWidth=1;ctx.beginPath();
-    for(let x=Math.ceil(x0/4)*4;x<x1;x+=4){
-        const px=(x-x0)/(x1-x0)*w;ctx.moveTo(px,0);ctx.lineTo(px,h);
+    if(cached&&cached.key===view.key&&cached.canvas.width===W&&cached.canvas.height===H)return cached.canvas;
+    const off=document.createElement("canvas");off.width=W;off.height=H;
+    const ctx=off.getContext("2d"),span=Math.max(view.east-view.west,view.north-view.south);
+    const step=span>10?4:span>6?2:span>3?1:span>1.5?.5:.25;
+    ctx.strokeStyle=document.documentElement.dataset.theme==="dark"?"#b1c6de26":"#17364b23";
+    ctx.lineWidth=1;ctx.beginPath();
+    for(let x=Math.ceil(view.west/step)*step;x<view.east;x+=step){
+        const px=(x-view.west)/(view.east-view.west)*W;ctx.moveTo(px,0);ctx.lineTo(px,H);
     }
-    for(let y=Math.ceil(y0/4)*4;y<y1;y+=4){
-        const py=(y1-y)/(y1-y0)*h;ctx.moveTo(0,py);ctx.lineTo(w,py);
+    for(let y=Math.ceil(view.south/step)*step;y<view.north;y+=step){
+        const py=(view.north-y)/(view.north-view.south)*H;ctx.moveTo(0,py);ctx.lineTo(W,py);
     }
-    ctx.stroke();
-    // El GeoJSON se proyecta una sola vez por grilla.
-    drawDepartments(ctx,off,x0,x1,y0,y1);
-    overlayCache.set(g,off);return off;
+    ctx.stroke();drawDepartments(ctx,view,W,H);
+    overlayCache.set(g,{key:view.key,canvas:off});return off;
 }
-
-function drawMap(canvas,a,g,scale){
-    const w=g.shape[1],h=g.shape[0],W=480,H=Math.round(480*h/w);
+function drawMap(canvas,a,g,scale,view){
+    const f=680/Math.max(view.cols,view.rows);
+    const W=Math.max(1,Math.round(view.cols*f)),H=Math.max(1,Math.round(view.rows*f));
     const markerKey=point?point.lat+"|"+point.lon:"";
     const old=lastDraw.get(canvas);
-    if(old && old.a===a && old.g===g && old.scale===scale &&
-       old.geoVersion===geoVersion && old.markerKey===markerKey)return;
+    if(old&&old.a===a&&old.g===g&&old.scale===scale&&old.viewKey===view.key&&
+       old.geoVersion===geoVersion&&old.markerKey===markerKey)return;
     if(canvas.width!==W)canvas.width=W;
     if(canvas.height!==H)canvas.height=H;
-    const ctx=canvas.getContext("2d");
-    ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(rasterFor(a,g,scale),0,0,W,H);
-    ctx.drawImage(overlayFor(g,W,H),0,0);
+    canvas.parentElement.style.setProperty("--map-aspect",view.cols+" / "+view.rows);
+    const ctx=canvas.getContext("2d");ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false;
+    // El raster completo se conserva en caché. Solo se pinta la ventana seleccionada.
+    ctx.drawImage(rasterFor(a,g,scale),view.x0,view.y0,view.cols,view.rows,0,0,W,H);
+    ctx.drawImage(overlayFor(g,view,W,H),0,0);
     if(point){
         const cell=reader.nearestCell(variable,point.lat,point.lon);
-        if(cell){
-            const x=(cell.col+.5)/w*W,y=(cell.row+.5)/h*H;
+        if(containsCell(view,cell)){
+            const x=(cell.col-view.x0+.5)/view.cols*W,y=(cell.row-view.y0+.5)/view.rows*H;
             ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);
-            ctx.fillStyle="#ffffff";ctx.fill();ctx.strokeStyle="#122b45";
-            ctx.lineWidth=2;ctx.stroke();
+            ctx.fillStyle="#ffffff";ctx.fill();ctx.strokeStyle="#122b45";ctx.lineWidth=2;ctx.stroke();
         }
     }
-    lastDraw.set(canvas,{a,g,scale,geoVersion,markerKey});
+    lastDraw.set(canvas,{a,g,scale,geoVersion,markerKey,viewKey:view.key});
 }
 function redraw(){
-    if(!frame || frame.variable!==variable || frame.reader!==reader)return;
-    const g=reader.variable(variable).grid;
-    drawMap(mapEls[0],frame.gfs,g,scales[variable]);
-    drawMap(mapEls[1],frame.unet,g,scales[variable]);
-    drawMap(mapEls[2],frame.corr,g,scales[frame.field==="prob"?"prob":variable]);
+    if(!frame||frame.variable!==variable||frame.reader!==reader)return;
+    const g=reader.variable(variable).grid,view=viewportFor(g,selectedRegion);
+    drawMap(mapEls[0],frame.gfs,g,scales[variable],view);
+    drawMap(mapEls[1],frame.unet,g,scales[variable],view);
+    drawMap(mapEls[2],frame.corr,g,scales[frame.field==="prob"?"prob":variable],view);
 }
 
 // Obtiene el bloque de cinco miembros que contiene el miembro elegido.
@@ -381,16 +355,22 @@ async function loadFrame(){
     }finally{if(t===requestId)loading=false;}
 }
 function showPoint(lat,lon){if(!frame||!reader||frame.variable!==variable||frame.reader!==reader)return;const cell=reader.nearestCell(variable,lat,lon);if(!cell)return;for(const key of ["gfs","unet","corr"]){const val=frame[key][cell.index],u=key==="corr"&&frame.field==="prob"?"%":scales[variable].unit;$(key+"Value").textContent=(Number.isFinite(val)?val.toFixed(variable==="pr"?1:2)+" "+u:"Sin dato")+" · "+cell.latitude.toFixed(2)+", "+cell.longitude.toFixed(2);}}
-function locate(e,canvas){if(!frame||!reader||frame.variable!==variable||frame.reader!==reader)return null;const r=canvas.getBoundingClientRect(),g=reader.variable(variable).grid,ix=Math.max(0,Math.min(g.shape[1]-1,Math.floor((e.clientX-r.left)/r.width*g.shape[1]))),iy=Math.max(0,Math.min(g.shape[0]-1,Math.floor((e.clientY-r.top)/r.height*g.shape[0])));return {lat:g.latitude[iy],lon:g.longitude[ix]};}
+function locate(e,canvas){
+    if(!frame||!reader||frame.variable!==variable||frame.reader!==reader)return null;
+    const r=canvas.getBoundingClientRect();
+    if(r.width<=0||r.height<=0)return null;
+    const g=reader.variable(variable).grid,v=viewportFor(g,selectedRegion);
+    return cellAtViewport(g,v,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+}
 let hoverPending=null,hoverRaf=0;
 for(const c of mapEls){c.addEventListener("pointermove",e=>{
     hoverPending=locate(e,c);
     if(!hoverRaf)hoverRaf=requestAnimationFrame(()=>{hoverRaf=0;const p=hoverPending;if(p)showPoint(p.lat,p.lon);});
 });c.addEventListener("click",e=>{const p=locate(e,c);if(p){point=p;redraw();loadSeries();}});}
-function drawSeries(){const c=$("series"),ctx=c.getContext("2d"),r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;c.width=Math.max(1,Math.round(r.width*dpr));c.height=Math.max(1,Math.round(r.height*dpr));ctx.scale(dpr,dpr);const W=r.width,H=r.height,left=45,right=15,top=14,bottom=32;ctx.clearRect(0,0,W,H);if(!series||!series.length)return;const vals=series.flatMap(s=>[s.gfs,s.unet,s.median,s.p05,s.p95]).filter(Number.isFinite);if(!vals.length){$("emptyChart").hidden=false;$("emptyChart").textContent="Sin datos válidos en el punto seleccionado.";return;}$("emptyChart").hidden=true;let lo=variable==="pr"?0:Math.floor(Math.min(...vals)-1),hi=Math.ceil(Math.max(...vals)+1);if(hi<=lo)hi=lo+1;const X=i=>left+i/(series.length-1)*(W-left-right),Y=v=>top+(hi-v)/(hi-lo)*(H-top-bottom);ctx.font="10px system-ui";ctx.fillStyle="#63778a";ctx.strokeStyle="#e0e8ee";ctx.lineWidth=1;for(let j=0;j<=4;j++){const a=lo+(hi-lo)*j/4,y=Y(a);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(W-right,y);ctx.stroke();ctx.textAlign="right";ctx.fillText(a.toFixed(1),left-6,y+3);}ctx.textAlign="center";series.forEach((s,i)=>{if(i%2===0||i===series.length-1)ctx.fillText("D"+pad(s.lead),X(i),H-12);});
- let start=0;while(start<series.length){while(start<series.length&&(!Number.isFinite(series[start].p05)||!Number.isFinite(series[start].p95)))start++;let end=start;while(end<series.length&&Number.isFinite(series[end].p05)&&Number.isFinite(series[end].p95))end++;if(end>start){ctx.beginPath();for(let i=start;i<end;i++)i===start?ctx.moveTo(X(i),Y(series[i].p95)):ctx.lineTo(X(i),Y(series[i].p95));for(let i=end-1;i>=start;i--)ctx.lineTo(X(i),Y(series[i].p05));ctx.closePath();ctx.fillStyle="#56a7d538";ctx.fill();}start=end+1;}
- for(const [key,col] of [["gfs","#82909c"],["unet","#e68a36"],["median","#1769a4"]]){ctx.beginPath();let open=false;for(let i=0;i<series.length;i++){const v=series[i][key];if(!Number.isFinite(v)){open=false;continue;}if(open)ctx.lineTo(X(i),Y(v));else{ctx.moveTo(X(i),Y(v));open=true;}}ctx.strokeStyle=col;ctx.lineWidth=key==="median"?2.8:1.8;ctx.stroke();}
- const k=series.findIndex(s=>s.lead===lead);if(k>=0){ctx.strokeStyle="#1769a477";ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(k),top);ctx.lineTo(X(k),H-bottom);ctx.stroke();ctx.setLineDash([]);}}
+function drawSeries(){const c=$("series"),ctx=c.getContext("2d"),r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;c.width=Math.max(1,Math.round(r.width*dpr));c.height=Math.max(1,Math.round(r.height*dpr));ctx.scale(dpr,dpr);const W=r.width,H=r.height,left=45,right=15,top=14,bottom=32;const css=getComputedStyle(document.documentElement),cc=n=>css.getPropertyValue(n).trim();ctx.clearRect(0,0,W,H);if(!series||!series.length)return;const vals=series.flatMap(s=>[s.gfs,s.unet,s.median,s.p05,s.p95]).filter(Number.isFinite);if(!vals.length){$("emptyChart").hidden=false;$("emptyChart").textContent="Sin datos válidos en el punto seleccionado.";return;}$("emptyChart").hidden=true;let lo=variable==="pr"?0:Math.floor(Math.min(...vals)-1),hi=Math.ceil(Math.max(...vals)+1);if(hi<=lo)hi=lo+1;const X=i=>left+i/(series.length-1)*(W-left-right),Y=v=>top+(hi-v)/(hi-lo)*(H-top-bottom);ctx.font="10px system-ui";ctx.fillStyle=cc("--chart-text");ctx.strokeStyle=cc("--chart-grid");ctx.lineWidth=1;for(let j=0;j<=4;j++){const a=lo+(hi-lo)*j/4,y=Y(a);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(W-right,y);ctx.stroke();ctx.textAlign="right";ctx.fillText(a.toFixed(1),left-6,y+3);}ctx.textAlign="center";series.forEach((s,i)=>{if(i%2===0||i===series.length-1)ctx.fillText("D"+pad(s.lead),X(i),H-12);});
+ let start=0;while(start<series.length){while(start<series.length&&(!Number.isFinite(series[start].p05)||!Number.isFinite(series[start].p95)))start++;let end=start;while(end<series.length&&Number.isFinite(series[end].p05)&&Number.isFinite(series[end].p95))end++;if(end>start){ctx.beginPath();for(let i=start;i<end;i++)i===start?ctx.moveTo(X(i),Y(series[i].p95)):ctx.lineTo(X(i),Y(series[i].p95));for(let i=end-1;i>=start;i--)ctx.lineTo(X(i),Y(series[i].p05));ctx.closePath();ctx.fillStyle=cc("--chart-band");ctx.fill();}start=end+1;}
+ for(const [key,col] of [["gfs",cc("--chart-gfs")],["unet",cc("--chart-unet")],["median",cc("--chart-corr")]]){ctx.beginPath();let open=false;for(let i=0;i<series.length;i++){const v=series[i][key];if(!Number.isFinite(v)){open=false;continue;}if(open)ctx.lineTo(X(i),Y(v));else{ctx.moveTo(X(i),Y(v));open=true;}}ctx.strokeStyle=col;ctx.lineWidth=key==="median"?2.8:1.8;ctx.stroke();}
+ const k=series.findIndex(s=>s.lead===lead);if(k>=0){ctx.strokeStyle=cc("--chart-focus");ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(k),top);ctx.lineTo(X(k),H-bottom);ctx.stroke();ctx.setLineDash([]);}}
 async function loadSeries(){
     if(!point||!reader)return;
     const id=++seriesId,v=variable,rr=reader,cell=rr.nearestCell(v,point.lat,point.lon);
@@ -469,6 +449,7 @@ document.querySelectorAll("[data-var]").forEach(b=>b.onclick=()=>{
     reader.setPreferredVariable(variable);
     selectedField="diffusion_median";seriesId++;series=null;
     frame=null;for(const c of mapEls){c.getContext("2d").clearRect(0,0,c.width,c.height);lastDraw.delete(c);}
+    if(point&&!containsCell(viewportFor(reader.variable(variable).grid,selectedRegion),reader.nearestCell(variable,point.lat,point.lon)))clearSelectedPoint();
     loadFrame();if(point)loadSeries();
 });
 new ResizeObserver(drawSeries).observe($("series"));

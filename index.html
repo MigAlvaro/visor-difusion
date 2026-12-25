@@ -1,10 +1,13 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#102e48">
+<meta name="theme-color" id="themeColor" content="#0d1929">
+<script>
+try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(_){}
+</script>
 <title>CorrDiff Perú | Pronóstico meteorológico</title>
-<link rel="stylesheet" href="assets/visor.css?v=ui2">
+<link rel="stylesheet" href="assets/visor.css?v=region1">
 </head>
 <body>
 <header class="header">
@@ -12,7 +15,7 @@
     <div class="logo"><img src="img/senamhi.png" alt="SENAMHI" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>SENAMHI</span></div>
     <div class="brandtext"><b>CorrDiff Perú</b><small>Modelamiento atmosférico · SCM</small></div>
   </div>
-  <nav><a class="active" href="./index.html">Pronóstico</a><a href="metodologia.html#metodologia">Metodología</a></nav>
+  <nav aria-label="Navegación"><a class="active" href="./index.html">Pronóstico</a><a href="metodologia.html#metodologia">Metodología</a><button type="button" class="theme-toggle" id="themeToggle" aria-label="Cambiar a modo claro" title="Cambiar tema"><span id="themeIcon" aria-hidden="true">☀</span><span id="themeText">Claro</span></button></nav>
 </header>
 <main>
 <section class="intro" id="forecastHero">
@@ -21,8 +24,17 @@
   <div class="runinfo"><span class="statusdot"></span><div><small>INICIALIZACIÓN</small><strong id="runLabel">Sin corrida seleccionada</strong><span id="coverage">Esperando datos</span></div></div>
 </section>
 <section id="notice" role="status" class="notice">Buscando corridas publicadas…</section>
-<div class="workspace">
-  <aside class="controls card">
+<div class="workspace-tools">
+  <button type="button" id="toggleControls" class="secondary panel-toggle" aria-controls="configPanel" aria-expanded="true"><span id="panelIcon" class="panel-symbol" aria-hidden="true">▥</span><span id="panelText">Ocultar configuración</span></button>
+  <div class="region-control">
+    <label for="department">Departamento</label>
+    <select id="department" disabled aria-describedby="regionStatus"><option value="">Dominio completo</option></select>
+    <button id="resetRegion" type="button" class="secondary reset-region" hidden>Ver todo</button>
+    <span id="regionStatus" class="region-status" role="status">Cargando departamentos…</span>
+  </div>
+</div>
+<div class="workspace" id="workspace">
+  <aside class="controls card" id="configPanel">
     <h2>Configuración</h2>
     <label for="run">Corrida UTC</label><select id="run" disabled><option>Sin datos disponibles</option></select>
     <label>Variable</label>
@@ -36,20 +48,21 @@
   </aside>
   <section class="results">
     <div class="card maps">
-      <div class="section-head"><div><h2>Comparación de campos</h2><p id="subtitle">Selecciona una corrida para comenzar.</p></div><span id="dataTag" class="tag">Sin datos</span></div>
+      <div class="section-head"><div><h2>Comparación de campos</h2><p id="subtitle">Selecciona una corrida para comenzar.</p></div><div class="map-tags"><span id="regionTag" class="tag territory">Dominio completo</span><span id="dataTag" class="tag">Sin datos</span></div></div>
       <div class="mapgrid">
         <figure><figcaption>GFS <small>entrada</small></figcaption><div class="mapframe"><canvas id="gfs" aria-label="Mapa GFS de pronóstico"></canvas></div><span class="mapvalue" id="gfsValue">—</span></figure>
         <figure><figcaption>U-Net <small>determinista</small></figcaption><div class="mapframe"><canvas id="unet" aria-label="Mapa U-Net de pronóstico"></canvas></div><span class="mapvalue" id="unetValue">—</span></figure>
         <figure><figcaption id="corrTitle">CorrDiff <small>P50</small></figcaption><div class="mapframe"><canvas id="corr" aria-label="Mapa CorrDiff de pronóstico"></canvas></div><span class="mapvalue" id="corrValue">—</span></figure>
       </div>
       <div class="legendrow"><div class="legend"><b id="legendTitle">Escala meteorológica</b><div id="legend" class="colorbar"></div><div id="legendTicks" class="ticks"></div></div><div id="probLegend" class="legend" hidden><b>Probabilidad (%)</b><div class="colorbar probability"></div><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></div></div>
+      <p class="maphint" id="regionHint" hidden><span class="region-line" aria-hidden="true"></span> Contorno de referencia del departamento. Se muestra también su entorno; no se altera la grilla.</p>
       <p class="maphint">Pulsa un punto de cualquier mapa para explorar los 15 días. El área gris representa datos faltantes. Los campos GFS y U-Net están en la grilla del producto, no en la resolución nativa del GFS.</p>
     </div>
     <div class="card timecard"><div class="section-head"><div><h2>Evolución del pronóstico</h2><p id="pointLabel">Selecciona un punto en el mapa.</p></div><button id="download" class="secondary" disabled>CSV</button></div><div class="chartwrap"><canvas id="series" aria-label="Meteograma del punto seleccionado"></canvas><div id="emptyChart" class="empty">El meteograma aparecerá al seleccionar una coordenada válida.</div></div><div class="chartlegend"><span class="key g">GFS</span><span class="key u">U-Net</span><span class="key d">CorrDiff P50</span><span class="key b">P05–P95</span></div></div>
   </section>
 </div>
 </main>
-<footer>CorrDiff Perú · Prototipo de visualización de resultados modelados · Los pronósticos deben interpretarse junto con el análisis meteorológico oficial.</footer>
-<script type="module" src="assets/visor.mjs?v=ui2"></script>
+<footer>CorrDiff Perú · Prototipo de visualización de resultados modelados · Los pronósticos deben interpretarse junto con el análisis meteorológico oficial. <a href="https://github.com/juaneladio/peru-geojson" target="_blank" rel="noopener">Capa departamental de referencia</a>.</footer>
+<script type="module" src="assets/visor.mjs?v=region1"></script>
 <script type="module" src="assets/hero.mjs?v=ui2"></script>
 </body></html>
