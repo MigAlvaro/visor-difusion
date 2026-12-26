@@ -1,121 +1,100 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#04173a">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" id="themeColor" content="#0d1929">
+<script>try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(_){}</script>
 <title>Metodología · CorrDiff Perú</title>
-<link rel="stylesheet" href="assets/metodologia.css?v=real1">
+<link rel="stylesheet" href="assets/visor.css?v=relief1">
+<link rel="stylesheet" href="assets/navegacion.css?v=story1">
+<link rel="stylesheet" href="assets/metodologia_story.css?v=story1">
 </head>
-<body>
+<body class="story-page">
 <header class="header">
-  <div class="logos">
-    <img src="img/senamhi.png" alt="SENAMHI" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>SENAMHI</span>
-    <img src="img/minam.png" alt="MINAM" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>MINAM</span>
+  <div class="brand">
+    <div class="logo"><img src="img/senamhi.png" alt="SENAMHI" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>SENAMHI</span></div>
+    <div class="brandtext"><b>CorrDiff Perú</b><small>Modelamiento atmosférico · SCM</small></div>
   </div>
-  <nav class="tabs" aria-label="Navegación"><a href="./index.html">Pronóstico</a><a href="#metodologia" class="on" aria-current="page">Metodología</a></nav>
+  <nav aria-label="Navegación"><a href="./index.html">Pronóstico</a><a class="active" href="metodologia.html" aria-current="page">Metodología</a><button type="button" class="theme-toggle" id="themeToggle" aria-label="Cambiar a modo claro" title="Cambiar tema"><span id="themeIcon" aria-hidden="true">☀</span><span id="themeText">Claro</span></button></nav>
 </header>
-
-<main>
-<section class="hero" id="metodologia">
-  <canvas id="heroNoise" aria-hidden="true" width="96" height="48"></canvas>
-  <div class="shade"></div>
-  <div class="hc">
-    <h1>Del ruido gaussiano<br>al mapa de lluvia</h1>
-    <p>CorrDiff corrige el pronóstico GFS en dos etapas: una estimación determinista y una corrección probabilística que aporta estructura a escala más fina.</p>
-    <a class="btn" href="#story">Explorar la difusión ↓</a>
+<main id="metodologia" class="story-main">
+<section class="method-intro">
+  <div class="intro-copy">
+    <span class="story-kicker">Temperatura máxima · Perú</span>
+    <h1>De lo global<br>al detalle <em>local.</em></h1>
+    <p>Cómo CorrDiff transforma un pronóstico de escala global en un ensamble regional de temperatura máxima. Recorre los Andes y explora las dos etapas del modelo.</p>
+    <a href="#story" class="story-cta">Comenzar recorrido <span aria-hidden="true">↓</span></a>
+  </div>
+  <div class="intro-graphic" aria-label="Comparación de mallas: 0,25 grados a 0,05 grados">
+    <div class="intro-grid-art" aria-hidden="true"><div class="coarse-icon"></div><span>→</span><div class="fine-icon"></div></div>
+    <div class="resolution-metrics"><div><strong>25 <small>km</small></strong><span>GFS · 0,25° nominal</span></div><div><strong>5 <small>km</small></strong><span>CorrDiff · 0,05° nominal</span></div></div>
+    <div class="metric-note">5× más resolución lineal · 25 subceldas por celda idealizada</div>
   </div>
 </section>
-
-<section class="overview"><div class="wrap">
-  <h2>Una adaptación de CorrDiff</h2>
-  <p class="lead">La U-Net estima el campo central de precipitación. El modelo de difusión condicionado aprende el residuo respecto de PISCOp y genera un ensamble de posibles correcciones.</p>
-  <div class="pipe">
-    <div class="nd"><b>Entrada</b>GFS, DEM, pendiente, plazo, sen/cos del día y máscara.</div><i class="ar" aria-hidden="true"></i>
-    <div class="nd"><b>Fase 1 · U-Net</b>Estima la precipitación en el dominio objetivo.</div><i class="ar" aria-hidden="true"></i>
-    <div class="nd"><b>Residuo de entrenamiento</b>r = z<sub>PISCO</sub> − ẑ<sub>U-Net</sub>.</div><i class="ar" aria-hidden="true"></i>
-    <div class="nd m"><b>Fase 2 · Difusión</b>Aprende una distribución de residuos condicionada por la entrada y U-Net.</div><i class="ar" aria-hidden="true"></i>
-    <div class="nd"><b>Salida operacional</b>20 miembros de precipitación. Se obtienen percentiles y probabilidades.</div>
-  </div>
-  <div class="comparison" role="table" aria-label="Comparación metodológica">
-    <div class="comparison-row comparison-head" role="row"><span role="columnheader">Etapa</span><span role="columnheader">CorrDiff de referencia</span><span role="columnheader">Adaptación a precipitación</span></div>
-    <div class="comparison-row" role="row"><b role="rowheader">Entrada</b><span role="cell">Modelo de gran escala</span><span role="cell">GFS y canales condicionantes</span></div>
-    <div class="comparison-row" role="row"><b role="rowheader">Objetivo</b><span role="cell">Campos de alta resolución</span><span role="cell">Precipitación PISCOp en espacio transformado</span></div>
-    <div class="comparison-row" role="row"><b role="rowheader">Fase 1</b><span role="cell">Regresión determinista</span><span role="cell">Estimación U-Net</span></div>
-    <div class="comparison-row" role="row"><b role="rowheader">Fase 2</b><span role="cell">Difusión del residuo</span><span role="cell">Difusión condicionada del residuo de precipitación</span></div>
-    <div class="comparison-row" role="row"><b role="rowheader">Salida</b><span role="cell">Realizaciones corregidas</span><span role="cell">20 miembros y sus estadísticas</span></div>
-  </div>
-  <div class="case-info">
-    <div><span class="case-kicker">Caso real de precipitación</span><h3 id="caseTitle">Corrida 24/12/2026 · 00 UTC · D04</h3><p id="caseWindow">Acumulación de 24 horas · Miembro 01</p></div>
-    <div class="case-grid"><span>Grilla <b id="caseGrid">192 × 136 · 0.10°</b></span><span>Fuente <b>Archivos publicados</b></span></div>
-  </div>
-  <p class="method-note">Los campos inicial y final son GFS, U-Net y un miembro real de CorrDiff. Los estados de ruido se construyen para explicar la difusión: no son estados intermedios guardados por el modelo ni una inferencia ejecutada en el navegador.</p>
-  <p id="caseStatus" class="case-status" role="status">Cargando el caso meteorológico…</p>
-</div></section>
-
-<section class="story" id="story" aria-label="Secuencia de difusión condicionada">
-  <div class="sticky">
-    <div class="steps">
-      <h2>Agregar ruido, quitar ruido</h2>
-      <p class="step-hint">Desplázate por la página o selecciona una etapa.</p>
-      <div id="steps" class="step-list">
-        <button class="st on" type="button" data-stage="0" aria-current="step"><b>GFS · Condición de entrada</b><span>Pronóstico real en la grilla del producto: la condición no se destruye durante la difusión del residuo.</span></button>
-        <button class="st" type="button" data-stage="1"><b>U-Net · Estimación determinista</b><span>La primera fase corrige el GFS y aporta la estimación de referencia.</span></button>
-        <button class="st" type="button" data-stage="2"><b>Residuo de ejemplo</b><span>Diferencia en espacio logarítmico entre U-Net y el miembro real 01.</span></button>
-        <button class="st" type="button" data-stage="3"><b>Proceso directo</b><span>Se atenúa el residuo y se suma ruido gaussiano progresivamente.</span></button>
-        <button class="st" type="button" data-stage="4"><b>Ruido puro</b><span>En el proceso inverso, el punto de partida es ruido. GFS y U-Net siguen disponibles.</span></button>
-        <button class="st" type="button" data-stage="5"><b>Proceso inverso condicionado</b><span>Demostración del retiro de ruido: primero estructura gruesa y después detalle fino.</span></button>
-        <button class="st" type="button" data-stage="6"><b>CorrDiff · Miembro 01</b><span>Campo final real: la U-Net más la corrección del miembro, expresada en mm.</span></button>
-      </div>
-      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
-      <label class="range-label" for="progressControl">Progreso de la secuencia <output id="progressValue">0 %</output></label>
-      <input id="progressControl" type="range" min="0" max="100" value="0" step="1" disabled>
+<section class="story-section" id="story" aria-label="Recorrido interactivo de CorrDiff">
+  <div class="chapter-nav" aria-label="Capítulos del recorrido">
+    <div class="chapter-top"><span>DEL GFS A CORRDIFF</span><span id="chapterCount">01 / 07</span></div>
+    <div class="chapter-buttons">
+      <button type="button" data-go="0" aria-current="step">GFS</button><button type="button" data-go="1">Resolución</button><button type="button" data-go="2">U-Net</button><button type="button" data-go="3">Difusión</button><button type="button" data-go="4">Inferencia</button><button type="button" data-go="5">CorrDiff</button><button type="button" data-go="6">Ensamble</button>
     </div>
-    <div class="visual">
-      <div class="visual-head">
-        <div><h3 id="mapTitle">GFS · precipitación</h3><p id="mapSubtitle">D04 · acumulación de 24 horas</p></div><span id="mapKind" class="pill">Dato real</span>
-      </div>
-      <div class="map-layout">
-        <figure class="main-map">
-          <div class="map-box"><canvas id="storyCanvas" width="408" height="576" aria-label="Campo meteorológico de la etapa seleccionada"></canvas><div id="loadingOverlay" class="map-empty">Cargando datos reales…</div></div>
-          <figcaption id="mapCaption">Pronóstico GFS en la grilla publicada.</figcaption>
-        </figure>
-        <aside class="conditions" aria-label="Campos condicionantes">
-          <h4>Condición fija</h4>
-          <figure><canvas id="gfsThumb" width="408" height="576" aria-label="Campo GFS"></canvas><figcaption>GFS</figcaption></figure>
-          <figure><canvas id="unetThumb" width="408" height="576" aria-label="Campo U-Net"></canvas><figcaption>U-Net</figcaption></figure>
-        </aside>
-      </div>
-      <div class="legend">
-        <div class="legend-title" id="legendTitle">Precipitación acumulada (mm)</div>
-        <div id="legendBar" class="legend-bar"></div>
-        <div id="legendTicks" class="legend-ticks"></div>
-      </div>
-      <div class="equation">
-        <canvas id="scheduleCanvas" width="240" height="72" aria-label="Curva de señal restante"></canvas>
-        <div><div class="formula" id="equationText">GFS → U-Net</div><span id="timeText">Condición del pronóstico</span></div>
-      </div>
+    <div class="chapter-track"><i id="chapterProgress"></i></div>
+  </div>
+  <div class="story-layout">
+    <div class="story-text">
+      <article class="scene-step" id="gfs-section" data-scene="0">
+        <div class="scene-copy"><span class="scene-label">01 · Entrada</span><h2>El GFS ve el Perú a gran escala.</h2><p>El GFS aporta la información atmosférica de escala sinóptica. Su producto de 0,25° tiene celdas de aproximadamente 25–28 km: dentro de ellas conviven valles, laderas y cumbres con condiciones diferentes.</p><div class="scene-callout"><b>Escala regional</b><span>El mapa comienza con una representación de la malla gruesa y se acerca a Cusco.</span></div><p class="fine-print">El GFS publicado ya está remuestreado a 0,05°. Aquí se agrupa en bloques de 5 × 5 para representar la escala de entrada; no es el archivo GFS nativo.</p></div>
+      </article>
+      <article class="scene-step" id="resolution-section" data-scene="1">
+        <div class="scene-copy"><span class="scene-label">02 · Resolución espacial</span><h2>Una celda. Veinticinco subceldas.</h2><p>Al pasar de 0,25° a 0,05° se multiplica por cinco la densidad lineal de la grilla. La interpolación por sí sola no crea información meteorológica: el aprendizaje supervisado busca recuperar estructura fina.</p><div class="ratio-graphic" aria-label="Una celda gruesa se subdivide en 25"><div class="big-square"></div><span>→</span><div class="small-squares"></div><strong>25×</strong></div><p class="fine-print">Mallas esquemáticas alineadas con las celdas publicadas: las distancias en km varían con la latitud.</p></div>
+      </article>
+      <article class="scene-step" id="unet-section" data-scene="2">
+        <div class="scene-copy"><span class="scene-label">03 · Entrenamiento de la U-Net</span><h2>Primero, aprender el campo determinista.</h2><p>La red codifica los predictores GFS y reconstruye un campo en la grilla objetivo. Las conexiones de salto ayudan a conservar información espacial. Durante el entrenamiento se ajustan los parámetros a partir de la comparación con la referencia PISCOt.</p><div class="formula-card"><small>Regresión supervisada · esquema</small><b>μ = U<sub>θ</sub>(x)</b><span>Minimizar una pérdida entre μ y la referencia y.</span></div><p class="fine-print">La arquitectura es conceptual; no representa el número real de capas o los hiperparámetros de tu U-Net.</p></div>
+      </article>
+      <article class="scene-step" id="diffusion-section" data-scene="3">
+        <div class="scene-copy"><span class="scene-label">04 · Entrenamiento de la difusión</span><h2>Aprender aquello que la U-Net no resuelve.</h2><p>Con la U-Net entrenada, el objetivo de la corrección es el residuo respecto a PISCOt. Se agrega ruido gaussiano a distintas intensidades y la red condicionada aprende a retirar ese ruido, conservando la información de gran escala.</p><div class="formula-card"><small>Residuo objetivo de entrenamiento</small><b>r = y − μ</b><span>r<sub>t</sub> = √(1−t) r + √t ε</span><span>ε ∼ N(0, I) · esquema ilustrativo normalizado</span></div><p class="fine-print">No disponemos del PISCOt observado de este día ni de los estados guardados durante el entrenamiento. Para mostrar el proceso se usa la diferencia real M01 − U-Net, normalizada por su RMS, con ruido sintético.</p></div>
+      </article>
+      <article class="scene-step" id="inference-section" data-scene="4">
+        <div class="scene-copy"><span class="scene-label">05 · Inferencia probabilística</span><h2>Desde el ruido hacia una corrección coherente.</h2><p>En el pronóstico, no se conoce PISCOt del futuro. El modelo parte de ruido y genera un residuo condicionado por los predictores disponibles y la estimación determinista. Diferentes realizaciones del ruido producen posibles correcciones.</p><div class="formula-card"><small>Proceso inverso condicionado</small><b>ε → r̂<sub>m</sub> | c</b><span>c = información condicionante; la señal GFS no se destruye.</span></div><p class="fine-print">El intercambio visual entre ruido y residuo es didáctico, no una trayectoria guardada del sampler ni una ejecución del modelo en la web.</p></div>
+      </article>
+      <article class="scene-step" id="corrdiff-section" data-scene="5">
+        <div class="scene-copy"><span class="scene-label">06 · Reconstrucción</span><h2>La estimación central más la corrección.</h2><p>La salida CorrDiff se representa como una estimación determinista más el residual generado. Los detalles aprendidos se expresan en la grilla de 0,05°. En la escena se combina la U-Net publicada con la diferencia del miembro 01.</p><div class="formula-card"><small>Identidad en unidades físicas del caso</small><b>T̂<sub>m</sub> = μ + r̂<sub>m</sub></b><span>U-Net + (M01 − U-Net) = M01</span></div><p class="fine-print">Esta identidad en °C describe el resultado publicado, no presupone que el modelo se haya entrenado directamente en esas unidades.</p></div>
+      </article>
+      <article class="scene-step" id="ensemble-section" data-scene="6">
+        <div class="scene-copy"><span class="scene-label">07 · Ensamble</span><h2>Un pronóstico, múltiples realizaciones.</h2><p>Los 20 miembros representan distintos escenarios compatibles con la condición de entrada. La mediana es una estimación central; la amplitud P95−P05 indica dispersión del ensamble en cada celda, no un error validado.</p><div class="ensemble-metrics"><div><strong>20</strong><span>miembros</span></div><div><strong>15</strong><span>plazos diarios</span></div><div><strong>5</strong><span>km nominales</span></div></div><p>Selecciona el campo en el panel para comparar el miembro, la mediana y la dispersión real.</p><a href="./index.html" class="story-cta">Explorar pronóstico <span aria-hidden="true">→</span></a></div>
+      </article>
     </div>
+    <aside class="story-visual" id="storyVisual" aria-label="Visualización del recorrido">
+      <div class="visual-heading"><div><span class="visual-kind" id="visualKind">Caso real · representación gruesa</span><h3 id="visualTitle">GFS · 0,25°</h3></div><button type="button" class="secondary map-terrain-toggle" id="storyRelief" aria-pressed="false" aria-label="Activar topografía de 1 km" title="Mostrar sombreado SRTM de 1 km">◭ <span>Relieve</span></button></div>
+      <div class="visual-body">
+        <div class="map-stage">
+          <canvas id="storyMap" width="440" height="621" aria-label="Campo de temperatura y estructura de grilla"></canvas>
+          <div id="storyLoading" class="map-loading" role="status">Cargando caso meteorológico…</div>
+          <div class="map-float"><span id="mapResolution">0,25°</span><span id="mapArea">Perú</span></div>
+        </div>
+        <div class="visual-side">
+          <div id="conditionPanel" class="condition-panel">
+            <span>CONDICIÓN FIJA</span>
+            <figure><canvas id="gfsCondition" width="88" height="124" aria-label="GFS publicado"></canvas><figcaption>GFS</figcaption></figure>
+            <figure><canvas id="unetCondition" width="88" height="124" aria-label="U-Net publicada"></canvas><figcaption>U-Net</figcaption></figure>
+          </div>
+          <div class="scene-stat"><strong id="sceneMetric">25</strong><span id="sceneMetricUnit">km nominales</span></div>
+          <div class="scene-meter" id="noiseMeter" hidden><span id="noiseLabel">Ruido</span><div><i id="noiseFill"></i></div><b id="noisePercent">0%</b></div>
+        </div>
+      </div>
+      <div class="visual-legend"><span id="storyLegendTitle">Temperatura máxima (°C)</span><div id="storyLegendBar"></div><div id="storyLegendTicks" class="legend-ticks"><span>−5</span><span>5</span><span>15</span><span>25</span><span>35</span><span>45</span></div></div>
+      <div class="visual-flow" id="visualFlow" aria-label="Esquema de flujo actual"></div>
+      <div class="ensemble-selector" id="ensembleSelector" hidden><label for="ensembleField">Campo</label><select id="ensembleField"><option value="member">Miembro 01</option><option value="median">Mediana P50</option><option value="spread">Amplitud P95−P05</option></select></div>
+      <p id="visualCaption" class="scene-caption">Representación de la escala de entrada a partir del GFS publicado.</p>
+      <p class="case-caption" id="storyCase">Corrida 24/12/2026 · 00 UTC · D04 · Tmax · M01</p>
+      <p class="case-caption" id="reliefMessage" role="status"></p>
+    </aside>
   </div>
 </section>
-
-<section class="closing"><div class="wrap">
-  <h2>Datos y entrenamiento</h2>
-  <p class="lead">La precipitación se representa en un espacio transformado antes de entrenar la red. PISCOp es la referencia de entrenamiento, no el pronóstico CorrDiff ni la observación de la fecha ilustrada.</p>
-  <div class="chs"><span>GFS: log y normalización</span><span>DEM</span><span>Pendiente</span><span>Plazo / 15</span><span>sen((d−1)/N)</span><span>cos((d−1)/N)</span><span>Máscara PISCOp</span></div>
-  <div class="chs secondary-chips"><span>z(P) = [ln(1 + P/P₀) − μ] / σ</span><span>P₀ = 1 mm</span><span>μ y σ del entrenamiento</span><span>Sin datos: fuera de la máscara</span></div>
-  <p class="small-note">Para esta demostración se calcula el residuo a partir de ln(1 + P/P₀) de los campos publicados y se divide por su RMS espacial. No se utilizan parámetros de normalización internos del entrenamiento ni estados DDIM reales.</p>
-  <p class="small-note">Partición temporal descrita en la metodología de precipitación: se separan los conjuntos por fecha válida y se descartan las corridas que cruzan sus fronteras.</p>
-  <div class="timeline" aria-label="Partición temporal">
-    <span>Entrenamiento <b>2021–2023</b></span><span>Validación <b>2024</b></span><span>Prueba <b>2025</b></span><span>Inferencia <b>2026</b></span>
-  </div>
-  <div class="note-grid">
-    <div><h3>Durante el entrenamiento</h3><p>El residuo objetivo procede de la diferencia entre PISCOp y la estimación U-Net. El proceso directo agrega ruido al residuo, no a GFS.</p></div>
-    <div><h3>Durante el pronóstico</h3><p>La difusión condicionada genera nuevas realizaciones del residuo a partir de ruido. Los miembros finales se transforman de nuevo a unidades físicas.</p></div>
-  </div>
-  <a class="return-link" href="./index.html">Consultar el pronóstico operativo →</a>
-</div></section>
+<section class="method-end">
+  <div><h2>Una metodología, dos variables.</h2><p>Para precipitación se conserva la explicación previa del residuo en espacio transformado, la máscara PISCOp y la generación de probabilidades de lluvia.</p><a class="secondary story-end-link" href="metodologia_precipitacion.html">Ver metodología de precipitación →</a></div>
+  <details><summary>Notas técnicas y procedencia del ejemplo</summary><p>Visualización de temperatura máxima: corrida 2026122400, D04, miembro 01. GFS, U-Net, P50, P05, P95 y M01 proceden de los binarios publicados del visor, a 0,05°. GFS representado grueso: agrupación 5×5 de su campo remuestreado. El ruido gaussiano es reproducible y las fases intermedias son ilustrativas. La topografía SRTM de 1 km solo modifica el sombreado. No representa una resolución predictiva de 1 km.</p><p>Referencia metodológica: <a href="https://arxiv.org/abs/2309.15214" target="_blank" rel="noopener">Mardani et al., Residual Corrective Diffusion Modeling for Km-scale Atmospheric Downscaling</a>.</p></details>
+</section>
 </main>
-<footer>Servicio Nacional de Meteorología e Hidrología del Perú (SENAMHI) · Ministerio del Ambiente · Metodología inspirada en CorrDiff.</footer>
-<script type="module" src="assets/metodologia.mjs?v=real1"></script>
+<footer>CorrDiff Perú · Prototipo de visualización de resultados modelados · SENAMHI / SCM</footer>
+<script type="module" src="assets/metodologia_story.mjs?v=story1"></script>
 </body></html>

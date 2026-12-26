@@ -8,6 +8,7 @@ try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")do
 </script>
 <title>CorrDiff Perú | Pronóstico meteorológico</title>
 <link rel="stylesheet" href="assets/visor.css?v=relief1">
+<link rel="stylesheet" href="assets/navegacion.css?v=story1">
 </head>
 <body>
 <header class="header">
@@ -15,7 +16,7 @@ try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")do
     <div class="logo"><img src="img/senamhi.png" alt="SENAMHI" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>SENAMHI</span></div>
     <div class="brandtext"><b>CorrDiff Perú</b><small>Modelamiento atmosférico · SCM</small></div>
   </div>
-  <nav aria-label="Navegación"><a class="active" href="./index.html">Pronóstico</a><a href="metodologia.html#metodologia">Metodología</a><button type="button" class="theme-toggle" id="themeToggle" aria-label="Cambiar a modo claro" title="Cambiar tema"><span id="themeIcon" aria-hidden="true">☀</span><span id="themeText">Claro</span></button></nav>
+  <nav aria-label="Navegación"><a class="active" href="./index.html" aria-current="page">Pronóstico</a><a href="metodologia.html">Metodología</a><button type="button" class="theme-toggle" id="themeToggle" aria-label="Cambiar a modo claro" title="Cambiar tema"><span id="themeIcon" aria-hidden="true">☀</span><span id="themeText">Claro</span></button></nav>
 </header>
 <main>
 <section class="intro" id="forecastHero">
@@ -78,3 +79,4 @@ try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")do
 <script type="module" src="assets/visor.mjs?v=relief1"></script>
 <script type="module" src="assets/hero.mjs?v=ui2"></script>
 </body></html>
+

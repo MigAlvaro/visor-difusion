@@ -1,0 +1,9 @@
+/* Misma cabecera entre documentos; mejora progresiva en navegadores compatibles. */
+@view-transition {navigation:auto}
+.header{view-transition-name:corrdiff-header}
+::view-transition-old(root){animation:fade-out-page 180ms ease both}
+::view-transition-new(root){animation:fade-in-page 320ms ease both}
+::view-transition-group(corrdiff-header){animation-duration:300ms}
+@keyframes fade-out-page{to{opacity:0}}
+@keyframes fade-in-page{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),::view-transition-group(corrdiff-header){animation:none!important}}
