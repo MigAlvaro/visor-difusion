@@ -7,7 +7,7 @@
 try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(_){}
 </script>
 <title>CorrDiff Perú | Pronóstico meteorológico</title>
-<link rel="stylesheet" href="assets/visor.css?v=region1">
+<link rel="stylesheet" href="assets/visor.css?v=relief1">
 </head>
 <body>
 <header class="header">
@@ -49,12 +49,24 @@ try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")do
   <section class="results">
     <div class="card maps">
       <div class="section-head"><div><h2>Comparación de campos</h2><p id="subtitle">Selecciona una corrida para comenzar.</p></div><div class="map-tags"><span id="regionTag" class="tag territory">Dominio completo</span><span id="dataTag" class="tag">Sin datos</span></div></div>
+      <div class="relief-tools">
+        <button type="button" id="reliefToggle" class="secondary relief-toggle" aria-pressed="false" aria-controls="reliefIntensity" title="Mostrar relieve de 1 km en todos los mapas">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 19 7-12 4 6 3-4 6 10H2Z"/><path d="m6 12 3 2 3-2"/></svg>
+          <span>Topografía 1 km</span><span class="relief-switch" aria-hidden="true"></span>
+        </button>
+        <div id="reliefIntensity" class="relief-intensity" hidden>
+          <label for="reliefOpacity">Intensidad <output id="reliefPercent">70%</output></label>
+          <input id="reliefOpacity" type="range" min="0" max="100" step="5" value="70" disabled>
+        </div>
+        <span id="reliefStatus" class="relief-status" role="status"></span>
+      </div>
       <div class="mapgrid">
         <figure><figcaption>GFS <small>entrada</small></figcaption><div class="mapframe"><canvas id="gfs" aria-label="Mapa GFS de pronóstico"></canvas></div><span class="mapvalue" id="gfsValue">—</span></figure>
         <figure><figcaption>U-Net <small>determinista</small></figcaption><div class="mapframe"><canvas id="unet" aria-label="Mapa U-Net de pronóstico"></canvas></div><span class="mapvalue" id="unetValue">—</span></figure>
         <figure><figcaption id="corrTitle">CorrDiff <small>P50</small></figcaption><div class="mapframe"><canvas id="corr" aria-label="Mapa CorrDiff de pronóstico"></canvas></div><span class="mapvalue" id="corrValue">—</span></figure>
       </div>
       <div class="legendrow"><div class="legend"><b id="legendTitle">Escala meteorológica</b><div id="legend" class="colorbar"></div><div id="legendTicks" class="ticks"></div></div><div id="probLegend" class="legend" hidden><b>Probabilidad (%)</b><div class="colorbar probability"></div><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></div></div>
+      <p class="maphint relief-note" id="reliefHint" hidden>Relieve SRTM de 1 km: sombreado visual sobre la grilla del modelo. No altera los valores ni la resolución del pronóstico. Los bordes sin cobertura del DEM permanecen sin relieve.</p>
       <p class="maphint" id="regionHint" hidden><span class="region-line" aria-hidden="true"></span> Contorno de referencia del departamento. Se muestra también su entorno; no se altera la grilla.</p>
       <p class="maphint">Pulsa un punto de cualquier mapa para explorar los 15 días. El área gris representa datos faltantes. Los campos GFS y U-Net están en la grilla del producto, no en la resolución nativa del GFS.</p>
     </div>
@@ -63,6 +75,6 @@ try{const t=localStorage.getItem("corrdiff-theme");if(t==="light"||t==="dark")do
 </div>
 </main>
 <footer>CorrDiff Perú · Prototipo de visualización de resultados modelados · Los pronósticos deben interpretarse junto con el análisis meteorológico oficial. <a href="https://github.com/juaneladio/peru-geojson" target="_blank" rel="noopener">Capa departamental de referencia</a>.</footer>
-<script type="module" src="assets/visor.mjs?v=region1"></script>
+<script type="module" src="assets/visor.mjs?v=relief1"></script>
 <script type="module" src="assets/hero.mjs?v=ui2"></script>
 </body></html>

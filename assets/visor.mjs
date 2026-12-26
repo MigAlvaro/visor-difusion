@@ -1,5 +1,6 @@
 import {ForecastReader} from "./lector_visor_v2.mjs?v=perf1";
 import {lineRecords,parseRegions,viewportFor,cellAtViewport,containsCell} from "./regiones.mjs?v=region1";
+import {ReliefLayer} from "./relieve.mjs?v=relief1";
 const $=id=>document.getElementById(id), pad=x=>String(x).padStart(2,"0");
 const fields=[["diffusion_median","Mediana (P50)"],["diffusion_mean","Media"],["diffusion_p05","Percentil 05"],["diffusion_p95","Percentil 95"],["member","Miembro individual"],["prob","Probabilidad ≥ umbral"]];
 const scales={
@@ -38,6 +39,39 @@ const lastDraw=new WeakMap();
 let playing=false, animationId=0, warmId=0, warmTimer=null, selectionTimer=null;
 let controlsKey="", legendKey="";
 let selectedRegion=null, regionList=[], regionById=new Map();
+const relief=new ReliefLayer("geo/relieve_1km.json");
+let reliefOn=false,reliefOpacity=.70,reliefVersion=0,reliefRequest=0;
+function refreshRelief(){
+    reliefVersion++;redraw();
+}
+function reliefUI(message=""){
+    $("reliefToggle").setAttribute("aria-pressed",String(reliefOn));
+    $("reliefIntensity").hidden=!reliefOn;
+    $("reliefOpacity").disabled=!reliefOn||!relief.ready;
+    $("reliefStatus").textContent=message;
+    $("reliefHint").hidden=!(reliefOn&&relief.ready);
+}
+$("reliefToggle").onclick=async()=>{
+    reliefOn=!reliefOn;
+    const request=++reliefRequest;
+    reliefUI(reliefOn&&!relief.ready?"Cargando relieve…":"");
+    if(!reliefOn){refreshRelief();return;}
+    try{
+        await relief.load();
+        if(request!==reliefRequest||!reliefOn)return;
+        reliefUI();refreshRelief();
+    }catch(e){
+        if(request!==reliefRequest)return;
+        reliefOn=false;reliefUI("No se pudo cargar el relieve. Vuelve a intentarlo.");
+        console.warn("Relieve:",e);refreshRelief();
+    }
+};
+let reliefRaf=0;
+$("reliefOpacity").oninput=e=>{
+    reliefOpacity=Number(e.target.value)/100;
+    $("reliefPercent").textContent=e.target.value+"%";
+    if(!reliefRaf)reliefRaf=requestAnimationFrame(()=>{reliefRaf=0;refreshRelief();});
+};
 
 function status(text,error=false){$("notice").textContent=text;$("notice").classList.toggle("error",error);}
 function enable(state){for(const el of [$("run"),$("day"),$("prev"),$("next"),$("play"),$("field"),...document.querySelectorAll("[data-var]")])el.disabled=!state;}
@@ -210,7 +244,7 @@ function rasterFor(a,g,scale) {
     const ctx=off.getContext("2d"),im=ctx.createImageData(w,h),pix=im.data;
     for(let i=0,j=0;i<a.length;i++,j+=4){
         const c=color(a[i],scale);
-        pix[j]=c[0];pix[j+1]=c[1];pix[j+2]=c[2];pix[j+3]=255;
+        pix[j]=c[0];pix[j+1]=c[1];pix[j+2]=c[2];pix[j+3]=Number.isFinite(a[i])?255:0;
     }
     ctx.putImageData(im,0,0);byScale.set(scale,off);return off;
 }
@@ -238,13 +272,16 @@ function drawMap(canvas,a,g,scale,view){
     const markerKey=point?point.lat+"|"+point.lon:"";
     const old=lastDraw.get(canvas);
     if(old&&old.a===a&&old.g===g&&old.scale===scale&&old.viewKey===view.key&&
-       old.geoVersion===geoVersion&&old.markerKey===markerKey)return;
+       old.geoVersion===geoVersion&&old.reliefVersion===reliefVersion&&old.markerKey===markerKey)return;
     if(canvas.width!==W)canvas.width=W;
     if(canvas.height!==H)canvas.height=H;
     canvas.parentElement.style.setProperty("--map-aspect",view.cols+" / "+view.rows);
     const ctx=canvas.getContext("2d");ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false;
     // El raster completo se conserva en caché. Solo se pinta la ventana seleccionada.
-    ctx.drawImage(rasterFor(a,g,scale),view.x0,view.y0,view.cols,view.rows,0,0,W,H);
+    ctx.fillStyle="rgb("+noDataColor.join(",")+")";ctx.fillRect(0,0,W,H);
+    const raster=rasterFor(a,g,scale);
+    ctx.drawImage(raster,view.x0,view.y0,view.cols,view.rows,0,0,W,H);
+    if(reliefOn&&relief.ready)relief.paint(ctx,raster,view,W,H,reliefOpacity);
     ctx.drawImage(overlayFor(g,view,W,H),0,0);
     if(point){
         const cell=reader.nearestCell(variable,point.lat,point.lon);
@@ -254,7 +291,7 @@ function drawMap(canvas,a,g,scale,view){
             ctx.fillStyle="#ffffff";ctx.fill();ctx.strokeStyle="#122b45";ctx.lineWidth=2;ctx.stroke();
         }
     }
-    lastDraw.set(canvas,{a,g,scale,geoVersion,markerKey,viewKey:view.key});
+    lastDraw.set(canvas,{a,g,scale,geoVersion,reliefVersion,markerKey,viewKey:view.key});
 }
 function redraw(){
     if(!frame||frame.variable!==variable||frame.reader!==reader)return;

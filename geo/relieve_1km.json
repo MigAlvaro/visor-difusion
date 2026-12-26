@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "SRTM_1000m_recortado.nc",
+  "crs": "EPSG:4326",
+  "image": "relieve_1km.webp",
+  "width": 1509,
+  "height": 2131,
+  "west": -81.42800276245381,
+  "east": -67.87242512509025,
+  "north": 0.2711556477819096,
+  "south": -18.87194305680509,
+  "pixel_deg": [
+    0.008983152841196329,
+    0.008983152841195219
+  ],
+  "nominal_resolution_m": 1000,
+  "elevation_min_m": -25.0,
+  "elevation_max_m": 6461.0,
+  "valid_cells": 3215679,
+  "image_bytes": 677086,
+  "visual_exaggeration": 2.1,
+  "note": "Relieve de sombreado; no modifica valores ni resolución del pronóstico."
+}
