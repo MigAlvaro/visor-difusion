@@ -85,3 +85,14 @@
 .net-loss{position:absolute;bottom:3px;left:5px;right:5px;text-align:center;font-size:9px;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .net-node.is-current{color:var(--story-accent-text);font-weight:750}.net-node.is-current i{background:var(--story-accent);box-shadow:3px -2px 0 var(--line),6px -4px 0 var(--input-line),0 0 9px var(--story-accent)}
 @media(max-width:650px){.unet-flow{padding-bottom:17px}.net-loss{font-size:8px}}
+
+/* Panel de notas tecnicas a ancho completo */
+.method-end {
+    grid-template-columns: 1fr;
+    gap: 0;
+}
+
+.method-end details {
+    border: 0;
+    padding: 0;
+}
